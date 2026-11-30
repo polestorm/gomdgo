@@ -194,3 +194,133 @@ func TestExtensionErrors(t *testing.T) {
 		t.Errorf("after an error the converter still works: %q, %v", out, err)
 	}
 }
+
+// mathConverter zapisuje wzór w postaci widocznej w teście: [treść] w wierszu, [[treść]] wystawiony.
+func mathConverter(seen *[]Math) *Converter {
+	return New(Config{Math: func(m Math) ([]byte, error) {
+		if seen != nil {
+			*seen = append(*seen, m)
+		}
+		if m.Source == "zły" {
+			return []byte("częściowy wynik"), errors.New("boom")
+		}
+		if m.Display {
+			return []byte("<m>[[" + m.Source + "]]</m>"), nil
+		}
+		return []byte("<m>[" + m.Source + "]</m>"), nil
+	}})
+}
+
+// REQ: EXT-008
+func TestMath(t *testing.T) {
+	conv := mathConverter(nil)
+	checkCases(t, conv, [][2]string{
+		// wzór w wierszu; treść nie jest Markdownem
+		{"Pole $S = \\pi r^2$.", "<p>Pole <m>[S = \\pi r^2]</m>.</p>\n"},
+		{"$a_1 * b_2 * c_3$ i $x_i$ oraz $y_i$", "<p><m>[a_1 * b_2 * c_3]</m> i <m>[x_i]</m> oraz <m>[y_i]</m></p>\n"},
+		{"$a<b$ $\\&amp;$ $`$ $[x](y)$", "<p><m>[a<b]</m> <m>[\\&amp;]</m> <m>[`]</m> <m>[[x](y)]</m></p>\n"},
+		{"*$a*b$* [$x]$](/u) **$a$**", "<p><em><m>[a*b]</m></em> <a href=\"/u\"><m>[x]]</m></a> <strong><m>[a]</m></strong></p>\n"},
+		{"$a\nb$", "<p><m>[a\nb]</m></p>\n"},
+		// kwoty zostają tekstem
+		{"$5 i $10, US$5 oraz A$6", "<p>$5 i $10, US$5 oraz A$6</p>\n"},
+		{"$ a b", "<p>$ a b</p>\n"},
+		{"$a $ b", "<p>$a $ b</p>\n"},
+		{"a $ b $ c", "<p>a $ b $ c</p>\n"},
+		{"5$ i $", "<p>5$ i $</p>\n"},
+		// reguły nie chronią przed wszystkim: dwie kwoty w układzie „$5 … 10$” to wzór, jak w pandoc
+		{"od $5 do 10$ zł", "<p>od <m>[5 do 10]</m> zł</p>\n"},
+		{"cena \\$5 i \\$6, a $x$", "<p>cena $5 i $6, a <m>[x]</m></p>\n"},
+		{"$a\\$b$ $a\\\\$ $\\$$", "<p><m>[a\\$b]</m> <m>[a\\\\]</m> <m>[\\$]</m></p>\n"},
+		{"$a $b$ c $d$1 $e$", "<p><m>[a $b]</m> c <m>[d$1 $e]</m></p>\n"},
+		// kod ma pierwszeństwo, gdy zaczyna się wcześniej, i odwrotnie
+		{"`$a$` $`a`$ `a $b` c$", "<p><code>$a$</code> <m>[`a`]</m> <code>a $b</code> c$</p>\n"},
+		// wzór wystawiony
+		{"$$\\frac{a}{b}$$", "<p><m>[[\\frac{a}{b}]]</m></p>\n"},
+		{"Tekst $$ a $$ dalej", "<p>Tekst <m>[[a]]</m> dalej</p>\n"},
+		{"$$\na\n= b\n$$", "<p><m>[[a\n= b]]</m></p>\n"},
+		{"> $$\n> a\n> $$", "<blockquote>\n<p><m>[[a]]</m></p>\n</blockquote>\n"},
+		{"$$ $$ i $$$$", "<p>$$ $$ i $$$$</p>\n"},
+		{"$$$a$$$ i $$a$", "<p>$$$a$$$ i $$a$</p>\n"},
+		{"$$a\\$$ b$$", "<p><m>[[a\\$$ b]]</m></p>\n"},
+		{"$$a$$$ b$$", "<p><m>[[a$$$ b]]</m></p>\n"},
+		{"$$a$b$$ $c$", "<p><m>[[a$b]]</m> <m>[c]</m></p>\n"},
+		// tabela, nagłówek, lista
+		{"| a |\n|---|\n| $x^2$ |", table("<th>a</th>\n", "<td><m>[x^2]</m></td>\n")},
+		{"# Wzór $E=mc^2$\n\n- $a$", "<h1>Wzór <m>[E=mc^2]</m></h1>\n<ul>\n<li><m>[a]</m></li>\n</ul>\n"},
+		// blok kodu math
+		{"```math\n\\sum_i x_i\n```", "<m>[[\\sum_i x_i]]</m>\n"},
+		{"a\n~~~Math opis\nx\n\ny\n~~~\nb", "<p>a</p>\n<m>[[x\n\ny]]</m>\n<p>b</p>\n"},
+		{"    math\n\n```maths\nx\n```", "<pre><code>math\n</code></pre>\n<pre><code class=\"language-maths\">x\n</code></pre>\n"},
+	})
+
+	// Funkcja dostaje pozycję otwarcia i znacznik wzoru wystawionego.
+	var seen []Math
+	conv = mathConverter(&seen)
+	if _, err := conv.Render([]byte("a\n\n> x $y$ $$ z $$\n\n```math\n w \n```\n")); err != nil {
+		t.Fatal(err)
+	}
+	want := []Math{{"y", false, 3, 5}, {"z", true, 3, 9}, {"w", true, 5, 1}}
+	if fmt.Sprint(seen) != fmt.Sprint(want) {
+		t.Errorf("formulas passed to the function: %+v, want %+v", seen, want)
+	}
+
+	// Bez funkcji dolar jest zwykłym znakiem, a blok math zwykłym blokiem kodu.
+	if got := string(Render([]byte("$a*1$ i $b*2$\n\n```math\nx\n```"))); got != "<p>$a<em>1$ i $b</em>2$</p>\n<pre><code class=\"language-math\">x\n</code></pre>\n" {
+		t.Errorf("without a function: %q", got)
+	}
+
+	// Własna funkcja dla bloku math w CodeBlocks ma pierwszeństwo.
+	both := New(Config{
+		Math:       func(m Math) ([]byte, error) { return []byte("M"), nil },
+		CodeBlocks: map[string]CodeBlockFunc{"MATH": func(CodeBlock) ([]byte, error) { return []byte("C"), nil }},
+	})
+	if got, _ := both.Render([]byte("$x$\n\n```math\ny\n```")); string(got) != "<p>M</p>\nC\n" {
+		t.Errorf("math block with its own function: %q", got)
+	}
+
+	// Opis nagłówka i obrazu zawiera treść wzoru.
+	ids := New(Config{HeadingIDs: true, Math: func(Math) ([]byte, error) { return []byte("M"), nil }})
+	if got, _ := ids.Render([]byte("# Pole $r^2$\n\n![a $b$](/i)")); string(got) != "<h1 id=\"pole-r2\">Pole M</h1>\n<p><img src=\"/i\" alt=\"a b\" /></p>\n" {
+		t.Errorf("plain text of formulas: %q", got)
+	}
+
+	// Drzewo: wzór jest węzłem z treścią i znacznikiem.
+	var nodes []string
+	conv.Parse([]byte("a $x$ $$y$$")).Walk(func(n Node, entering bool) bool {
+		if entering && n.Kind() == KindMath {
+			line, col := n.Position()
+			nodes = append(nodes, fmt.Sprintf("%s %q %v %d:%d", n.Kind(), n.Text(), n.Display(), line, col))
+		}
+		return true
+	})
+	if got := strings.Join(nodes, "; "); got != `math "x" false 1:3; math "y" true 1:7` {
+		t.Errorf("walk: %s", got)
+	}
+}
+
+// REQ: EXT-003 EXT-008
+func TestMathErrors(t *testing.T) {
+	var seen []Math
+	conv := mathConverter(&seen)
+	out, err := conv.Render([]byte("$a$\n\n- x $zły$ $b$\n"))
+	var e *Error
+	if out != nil || !errors.As(err, &e) || e.Code != ErrMath || e.Line != 3 || e.Column != 5 || e.Detail != "zły" {
+		t.Fatalf("output %q, error %+v", out, err)
+	}
+	if want := `gomdgo: line 3, column 5: math renderer for formula "zły" failed: boom`; err.Error() != want {
+		t.Errorf("message: got %q, want %q", err.Error(), want)
+	}
+	if len(seen) != 2 {
+		t.Errorf("calls after the error: %+v", seen)
+	}
+	_, err = conv.Render([]byte("```math\nzły\n```"))
+	if !errors.As(err, &e) || e.Code != ErrMath || e.Line != 1 || e.Column != 1 {
+		t.Errorf("math block error: %+v", err)
+	}
+	// Długi wzór jest w komunikacie skracany na granicy znaku.
+	long := New(Config{Math: func(Math) ([]byte, error) { return nil, errors.New("boom") }})
+	_, err = long.Render([]byte("$" + strings.Repeat("ż", 100) + "$"))
+	if !errors.As(err, &e) || e.Detail != strings.Repeat("ż", 30)+"…" {
+		t.Errorf("long formula in the error: %+v", err)
+	}
+}

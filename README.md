@@ -23,12 +23,14 @@ Compared with three other Markdown libraries in Go, [goldmark](https://github.co
 - **The fastest of the four**: 24–69% less time than the others on the three test inputs.
 - **The smallest**: 3,586 lines of library code, 466 kB added to a program, no dependencies.
 - **Made to be built on**: a function per code block language (diagrams, highlighting), a function for
-  `[[target]]` references, errors with a stable code, line and column, and a read-only document tree with source
+  `[[target]]` references, a function for formulas, errors with a stable code, line and column, and a read-only document tree with source
   positions for validators.
-- **Linear time on hostile input**: 92 pathological cases are timed in the test suite, and the library is fuzzed.
+- **Linear time on hostile input**: 99 pathological cases are timed in the test suite, and the library is fuzzed.
 
 Where it is weaker: gomarkdown uses 16% less memory on a large document. gomdgo is new and has no ecosystem of
-extensions; definition lists, typographic replacements, attribute syntax and math are deliberately left out.
+extensions; definition lists, typographic replacements and attribute syntax are deliberately left out. Formulas
+(`$…$`, `$$…$$`, a `math` block) are recognized and handed to a function of the caller; gomdgo does not typeset
+them itself.
 
 ## Contents
 
@@ -62,7 +64,7 @@ blackfriday implement an older Markdown dialect.
 | Heading identifiers | yes | yes | yes | yes |
 | Definition lists, typographic replacements | no | yes | yes | yes |
 | Attribute syntax (`{#id .class}`) | no | yes | not in our probe | no |
-| Math | no | no | yes | no |
+| Math | syntax only: rendered by a function of the caller[^math] | no | yes | no |
 | Code block rendered by the caller, per language | yes, one function per language | through a custom renderer | through a render hook | through a custom renderer |
 | Caller-defined syntax | no | yes | yes | no |
 | Document tree | read-only, with line and column | public and mutable | public and mutable | public and mutable |
@@ -91,6 +93,8 @@ blackfriday implement an older Markdown dialect.
 [^feat]: The feature rows are the result of running each library with its extensions enabled on a small input
     for each feature; "no" means the feature did not appear in the output. The rows on rendering hooks,
     caller-defined syntax and the document tree come from each library's documentation and were not tested.
+[^math]: `Config.Math`; the syntax and the rules for the dollar sign are tested in `TestMath`. The other three
+    cells are from the feature probe described above.
 [^pop]: Stars on 2026-11-24. The last release of blackfriday is from 2020.
 
 ## Status

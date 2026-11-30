@@ -41,6 +41,8 @@ const (
 	searchCDATA
 	searchDoubleQuote
 	searchSingleQuote
+	searchMathInline  // zamknięcie wzoru $…$
+	searchMathDisplay // zamknięcie wzoru $$…$$; musi stać tuż za searchMathInline
 	searchKinds
 )
 
@@ -62,7 +64,7 @@ type bracket struct {
 }
 
 var inlineSpecial = func() (t [256]bool) {
-	for _, c := range "\n\\`*_[]!<&~" {
+	for _, c := range "\n\\`*_[]!<&~$" {
 		t[c] = true
 	}
 	return
@@ -161,6 +163,29 @@ func (p *inlineParser) parse(n *node) {
 			}
 			flush(i)
 			p.add(kindCode, i).literal = codeSpanContent(text[i+n : closer])
+			i = closer + n
+			start = i
+
+		case '$':
+			if p.ext&extMath == 0 {
+				i++
+				continue
+			}
+			n := 1
+			for i+n < len(text) && text[i+n] == '$' {
+				n++
+			}
+			closer := -1
+			if n <= 2 {
+				closer = p.mathCloser(i+n, n)
+			}
+			if closer < 0 {
+				i += n
+				continue
+			}
+			flush(i)
+			m := p.add(kindMath, i)
+			m.literal, m.level = bytes.TrimSpace(text[i+n:closer]), int32(n-1)
 			i = closer + n
 			start = i
 

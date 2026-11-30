@@ -35,9 +35,10 @@ const (
 	// turned on through Config.Enable.
 	Footnotes Extension = 1 << 6
 
-	// Bity wewnętrzne, ustawiane przez Config.SingleTilde i Config.References.
+	// Bity wewnętrzne, ustawiane przez Config.SingleTilde, Config.References i Config.Math.
 	extSingleTilde Extension = 1 << 15
 	extReferences  Extension = 1 << 14
+	extMath        Extension = 1 << 13
 )
 
 // maxPaddedCells ogranicza liczbę komórek, którymi w jednym dokumencie dopełnia się wiersze tabel krótsze

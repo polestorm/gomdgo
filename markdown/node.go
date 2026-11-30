@@ -38,13 +38,16 @@ const (
 	kindTableCell // level = numer kolumny
 
 	kindFootnoteDef // rozszerzenie: definicja przypisu (kontener); info to etykieta po normalizacji
+
+	// Nowe rodzaje dopisujemy na końcu: wartości są widoczne przez publiczny typ Kind.
+	kindMath // punkt rozszerzenia: wzór w wierszu; literal to treść bez ograniczników, level 1 = wystawiony
 )
 
 var kindNames = [...]string{
 	"document", "block_quote", "list", "item", "paragraph", "heading", "thematic_break", "code_block",
 	"html_block", "ref_defs",
 	"text", "soft_break", "hard_break", "code", "emph", "strong", "link", "image", "html_inline",
-	"strike", "task_checkbox", "reference", "footnote_ref", "table", "table_row", "table_cell", "footnote",
+	"strike", "task_checkbox", "reference", "footnote_ref", "table", "table_row", "table_cell", "footnote", "math",
 }
 
 func (k kind) String() string { return kindNames[k] }

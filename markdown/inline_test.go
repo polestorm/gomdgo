@@ -114,6 +114,13 @@ var pathologicalInlines = []struct {
 	gen  func(n int) string
 }{
 	{"emphasis openers", func(n int) string { return strings.Repeat("*a ", n) }},
+	{"unclosed formulas", func(n int) string { return strings.Repeat("$a ", n) }},
+	{"formulas closed before digits", func(n int) string { return strings.Repeat("$a$1 ", n) }},
+	{"escaped dollars in a formula", func(n int) string { return "$a" + strings.Repeat("\\$", n) }},
+	{"backslashes before dollars", func(n int) string { return "$a" + strings.Repeat("\\\\\\$ ", n) }},
+	{"empty display formulas", func(n int) string { return strings.Repeat("$$ ", n) }},
+	{"display opener and single dollars", func(n int) string { return "$$a " + strings.Repeat("$b ", n) }},
+	{"runs of three dollars", func(n int) string { return strings.Repeat("$$a$$$ ", n) }},
 	{"emphasis closers", func(n int) string { return strings.Repeat("a* ", n) }},
 	{"mixed emphasis openers", func(n int) string { return strings.Repeat("*a _b **c __d ", n/4) }},
 	{"openers then closers", func(n int) string { return strings.Repeat("*a ", n/2) + strings.Repeat("b* ", n/2) }},

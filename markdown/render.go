@@ -134,6 +134,8 @@ func (r *renderer) enter(n *node) bool {
 		out.WriteByte('>')
 	case kindReference:
 		r.reference(n)
+	case kindMath:
+		r.math(n, n.level == 1)
 	case kindStrike:
 		out.WriteString("<del>")
 	case kindTaskCheckbox:
@@ -257,7 +259,7 @@ func plainText(root *node) []byte {
 	}
 	for n := root.first; ; {
 		switch n.kind {
-		case kindText, kindCode, kindReference:
+		case kindText, kindCode, kindReference, kindMath:
 			out = append(out, n.literal...)
 		case kindSoftBreak, kindHardBreak:
 			out = append(out, '\n')

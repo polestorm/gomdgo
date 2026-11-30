@@ -308,7 +308,8 @@ func TestCorpus(t *testing.T) {
 // pathologicalConverter: wszystkie rozszerzenia i odwołania w wierszu, żeby pomiar obejmował wszystkie
 // ścieżki parsera.
 var pathologicalConverter = New(Config{Enable: Alerts | Footnotes,
-	References: func(Reference) (ReferenceLink, error) { return ReferenceLink{}, nil }})
+	References: func(Reference) (ReferenceLink, error) { return ReferenceLink{}, nil },
+	Math:       func(Math) ([]byte, error) { return nil, nil }})
 
 // REQ: DET-003
 func TestPathological(t *testing.T) {

@@ -38,6 +38,7 @@ const (
 	KindTaskCheckbox = Kind(kindTaskCheckbox)
 	KindReference    = Kind(kindReference)   // an inline [[target]] reference
 	KindFootnoteRef  = Kind(kindFootnoteRef) // a footnote reference [^label]
+	KindMath         = Kind(kindMath)        // a formula, $…$ or $$…$$; a fenced math block is a KindCodeBlock
 )
 
 func (k Kind) String() string {
@@ -61,12 +62,12 @@ func (n Node) Kind() Kind { return Kind(n.n.kind) }
 // counted in bytes.
 func (n Node) Position() (line, column int) { return n.doc.position(n.n.pos) }
 
-// Text returns the text of the node: for text, code, a code block, raw HTML and a [[target]] reference
-// its content, for a footnote and a footnote reference the label, and for other nodes the text of all
+// Text returns the text of the node: for text, code, a code block, raw HTML, a [[target]] reference and
+// a formula its content, for a footnote and a footnote reference the label, and for other nodes the text of all
 // descendants without markup (for example the text of a heading or the description of an image).
 func (n Node) Text() string {
 	switch n.n.kind {
-	case kindText, kindCode, kindCodeBlock, kindHTMLBlock, kindHTMLInline, kindReference:
+	case kindText, kindCode, kindCodeBlock, kindHTMLBlock, kindHTMLInline, kindReference, kindMath:
 		return string(n.n.literal)
 	case kindFootnoteDef:
 		return n.n.info
@@ -133,6 +134,9 @@ func (n Node) Start() int {
 
 // Tight: see Ordered.
 func (n Node) Tight() bool { return n.n.kind == kindList && n.n.list.tight }
+
+// Display reports whether a formula is a displayed one ($$…$$).
+func (n Node) Display() bool { return n.n.kind == kindMath && n.n.level == 1 }
 
 // Checked reports whether a task list checkbox is checked.
 func (n Node) Checked() bool { return n.n.kind == kindTaskCheckbox && n.n.level == 1 }

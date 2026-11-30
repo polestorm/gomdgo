@@ -39,13 +39,14 @@ kolumnę „Stan” w `docs/roadmap.md`.
 
 - etapy w kolejności z `docs/roadmap.md`; etapy 0–4 są gotowe (K1: 652/652; K2: 24/24; K6: `TestSafeByDefault`),
   etap 5 też: punkty rozszerzeń (`extend.go`, ADR 0009), `Document.Walk` (`walk.go`, ADR 0010), bloki uwag
-  i przypisy (`extras.go`, ADR 0011); **etap 6 w toku**: K7 zmierzone (`BenchmarkCorpus`), pakiet dowodów
+  i przypisy (`extras.go`, ADR 0011), wzory przez `Config.Math` (`extend.go`, ADR 0019: `$…$`, `$$…$$`, blok
+  `math`; u odbiorców opt-out znacznikiem `nomath`, adapter `gomathgo` w module odbiorcy); **etap 6 w toku**: K7 zmierzone (`BenchmarkCorpus`), pakiet dowodów
   generuje `tools/evidence`, korpus dokumentów rzeczywistych opisuje `docs/testing.md`; K5 liczymy na kandydacie
   do wydania (ADR 0012): 24 h bez błędu na kodzie biblioteki z `9c8577b` (2026-11-23), potem zmiana węzła drzewa
   (`blockData` w `node.go`, mniej pamięci) i nowy przebieg 24 h na Synology od 2026-11-24 19:53, wynik w
   `~/gomdgo-fuzz/fuzz.log` na serwerze, do wpisania w `docs/testing.md`; 2026-11-25 kod biblioteki znów się zmienił
   (język bloku w `Config.CodeBlocks` bez rozróżniania wielkości liter, ADR 0018), więc ten przebieg jest pomiarem
-  pośrednim, a 24 h trzeba powtórzyć; każda zmiana plików `*.go`
+  pośrednim, a 24 h trzeba powtórzyć; 2026-11-30 doszły wzory (ADR 0019), nowy przebieg ma objąć obie zmiany; każda zmiana plików `*.go`
   pakietu `markdown/` poza testami zeruje licznik, więc poprawki po dokumentach odbiorcy (K8) zbieraj w paczki;
   API według ADR 0005 (`New(Config).Parse(src).HTML()`), polityka bezpieczeństwa według ADR 0006, rozszerzenia
   według ADR 0007 i 0008 (`gfm.go`): GFM domyślnie włączone, `Config.Disable` wyłącza;

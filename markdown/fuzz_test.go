@@ -27,6 +27,13 @@ var fuzzExtended = New(Config{
 	References: func(r Reference) (ReferenceLink, error) {
 		return ReferenceLink{Href: r.Target, Text: r.Target, Title: r.Target}, nil
 	},
+	Math: func(m Math) ([]byte, error) {
+		var out bytes.Buffer
+		out.WriteString("<code>")
+		escapeHTML(&out, []byte(m.Source))
+		out.WriteString("</code>")
+		return out.Bytes(), nil
+	},
 })
 
 // fuzzCommonMark: czysty CommonMark przy ustawieniach bezpiecznych.
@@ -42,6 +49,7 @@ func FuzzRender(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte("\x00\xff<a href=\"x\">&amp;\r\n"))
 	f.Add([]byte("[[a]] [[javascript:x]] *[[b\"<>]]*\n\n```x\n<script>\n```\n\n| [[c]] |\n|-|\n"))
+	f.Add([]byte("$a<b$ $$\n<script>\n$$ \\$ $5 `$`$ *$x*$*\n\n```math\n</code>\n```\n\n| $a\\|b$ |\n|-|\n"))
 	f.Add([]byte("> [!NOTE]\n> a[^1]\n\n[^1]: b[^2]\n    c\n[^2]:\n\n# fn:1\n"))
 	f.Fuzz(func(t *testing.T, src []byte) {
 		out := Render(src)

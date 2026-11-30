@@ -19,6 +19,7 @@ import (
 type Options struct {
 	Name       string                            // nazwa polecenia w komunikatach; pusta oznacza "gomdgo"
 	CodeBlocks map[string]markdown.CodeBlockFunc // funkcje dla bloków kodu według języka (Config.CodeBlocks)
+	Math       markdown.MathFunc                 // funkcja dla wzorów (Config.Math); nil: dolar jest zwykłym znakiem
 	Head       string                            // HTML dopisywany do <head> przy -standalone, np. arkusz stylów
 }
 
@@ -70,6 +71,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, opts Options)
 		SingleTilde:     *tilde,
 		TableAlignStyle: *alignStyle,
 		CodeBlocks:      opts.CodeBlocks,
+		Math:            opts.Math,
 	}
 	switch *rawHTML {
 	case "escape":

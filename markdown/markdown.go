@@ -66,6 +66,12 @@ type Config struct {
 	// text.
 	References ReferenceFunc
 
+	// Math renders formulas: $…$ inside a line, $$…$$ as a displayed formula, and a fenced code block in
+	// the language "math" for which CodeBlocks has no function. The text of a formula is not Markdown: it
+	// goes to the function as it stands. The result of the function goes into the document unchanged. When
+	// Math is nil, the dollar sign is ordinary text and a math block is an ordinary code block.
+	Math MathFunc
+
 	// HeadingIDs adds to each heading an id attribute made from its text, unique within the document.
 	HeadingIDs bool
 }
@@ -121,6 +127,9 @@ func New(cfg Config) *Converter {
 	c.cfg.AlertTitles = nil
 	if cfg.References != nil {
 		c.ext |= extReferences
+	}
+	if cfg.Math != nil {
+		c.ext |= extMath
 	}
 	return c
 }

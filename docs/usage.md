@@ -64,12 +64,42 @@ out, err := conv.Render(src)
 ```
 
 When such a function fails, `err` is a `*markdown.Error` with a stable `Code` (`code-block-renderer-failed`,
-`reference-resolver-failed`), the `Line` and `Column` of the block or reference in the source, and the original
-error. No partial output is returned.
+`reference-resolver-failed`, `math-renderer-failed`), the `Line` and `Column` of the block, reference or formula
+in the source, and the original error. No partial output is returned.
+
+### Formulas
+
+`Config.Math` turns on formulas and renders them. gomdgo only finds them; what the notation means is up to the
+function. With [gomathgo](https://github.com/polestorm/gomathgo) (a subset of LaTeX to MathML):
+
+```go
+conv := markdown.New(markdown.Config{
+    Math: func(m markdown.Math) ([]byte, error) {
+        return formula.MathML(m.Source, formula.Options{Display: m.Display})
+    },
+})
+```
+
+| Source | `Math.Display` |
+|---|---|
+| `$E = mc^2$` inside a line | `false` |
+| `$$\frac{a}{b}$$` inside a paragraph | `true` |
+| a fenced code block in the language `math` | `true` |
+
+- The text of a formula is not Markdown: `_`, `*`, backslashes and `<` reach the function as they stand.
+- An opening `$` must not be followed by white space; a closing `$` must not be preceded by white space or
+  followed by a digit. So `$5 and $10` stays text. Write `\$` for a dollar sign wherever there is doubt.
+- A formula of several lines is safest as a `math` block: `$$…$$` lives inside a paragraph, so an empty line
+  ends it and a line starting with `- ` or `# ` is read as a list or a heading.
+- In a table cell `|` separates cells also inside a formula; write `\Vert` or `\mid` there.
+- Without `Config.Math` the dollar sign is an ordinary character and a `math` block is an ordinary code block.
+- To show the source instead of failing the whole document when a formula cannot be rendered, return an escaped
+  fallback from the function instead of an error.
 
 ### What it deliberately does not do
 
-Definition lists, typographic replacements, attribute syntax (`{#id .class}`), math, hard line breaks as an
+Definition lists, typographic replacements, attribute syntax (`{#id .class}`), typesetting of formulas (see
+[Formulas](#formulas)), hard line breaks as an
 option, XHTML output, caller-defined syntax, and modification of the document tree.
 
 ## Command line

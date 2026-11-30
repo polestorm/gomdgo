@@ -1,8 +1,10 @@
 package markdown
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // Punkty rozszerzeń: miejsca, w których wynik dla fragmentu dokumentu dostarcza funkcja wywołującego
@@ -39,12 +41,28 @@ type ReferenceLink struct {
 // ReferenceFunc resolves an inline reference.
 type ReferenceFunc func(Reference) (ReferenceLink, error)
 
+// Math is a formula handed to the caller's function. The library does not interpret it: which notation
+// the formula uses (usually LaTeX) is a matter between the document and the function.
+type Math struct {
+	Source  string // the text between the delimiters or the content of the math block, without surrounding white space
+	Display bool   // a displayed formula: $$…$$ or a fenced math block; false for $…$
+	Line    int    // the position of the opening delimiter or fence in the source, from 1
+	Column  int
+}
+
+// MathFunc returns an HTML fragment for a formula, for example a MathML <math> element. The result goes
+// into the document unchanged, so the function is responsible for its safety: the guarantees of safe
+// output do not cover it.
+type MathFunc func(Math) ([]byte, error)
+
 // Stable error codes, so that the caller can translate the messages.
 const (
 	// ErrCodeBlock: the function rendering a code block returned an error.
 	ErrCodeBlock = "code-block-renderer-failed"
 	// ErrReference: the function resolving an inline reference returned an error.
 	ErrReference = "reference-resolver-failed"
+	// ErrMath: the function rendering a formula returned an error.
+	ErrMath = "math-renderer-failed"
 )
 
 // Error is a rendering error: a stable code, the place in the source and the error of the caller's function.
@@ -52,14 +70,17 @@ type Error struct {
 	Code   string // one of the Err… constants
 	Line   int    // the position in the source, from 1
 	Column int
-	Detail string // the language of the code block or the target of the reference
+	Detail string // the language of the code block, the target of the reference or the start of the formula
 	Err    error  // the error returned by the caller's function
 }
 
 func (e *Error) Error() string {
 	what := "code block renderer for language"
-	if e.Code == ErrReference {
+	switch e.Code {
+	case ErrReference:
 		what = "resolver for reference"
+	case ErrMath:
+		what = "math renderer for formula"
 	}
 	return fmt.Sprintf("gomdgo: line %d, column %d: %s %q failed: %v", e.Line, e.Column, what, e.Detail, e.Err)
 }
@@ -75,12 +96,20 @@ func codeInfo(n *node) (lang, info string) {
 
 // customCodeBlock zapisuje blok kodu przez funkcję wywołującego, jeśli dla jego języka jest zarejestrowana.
 func (r *renderer) customCodeBlock(n *node, lang, info string) bool {
-	if r.conv.codeBlocks == nil || !n.fenced {
+	if !n.fenced {
 		return false
 	}
-	fn := r.conv.codeBlocks[strings.ToLower(lang)] // klucze są zapisane małymi literami (ADR 0018)
+	folded := strings.ToLower(lang)
+	fn := r.conv.codeBlocks[folded] // klucze są zapisane małymi literami (ADR 0018)
 	if fn == nil {
-		return false
+		if folded != "math" || r.conv.cfg.Math == nil {
+			return false
+		}
+		// Blok math bez własnej funkcji w CodeBlocks to wzór wystawiony (ADR 0019).
+		r.cr()
+		r.math(n, true)
+		r.cr()
+		return true
 	}
 	line, col := r.doc.position(n.pos)
 	html, err := fn(CodeBlock{Lang: lang, Info: info, Code: append([]byte(nil), n.literal...), Line: line})
@@ -92,6 +121,81 @@ func (r *renderer) customCodeBlock(n *node, lang, info string) bool {
 	r.out.Write(html)
 	r.cr()
 	return true
+}
+
+// maxMathDetail ogranicza długość wzoru cytowanego w komunikacie błędu.
+const maxMathDetail = 60
+
+// math zapisuje wzór przez funkcję wywołującego: węzeł wzoru w wierszu albo blok kodu math.
+func (r *renderer) math(n *node, display bool) {
+	line, col := r.doc.position(n.pos)
+	src := string(bytes.TrimSpace(n.literal))
+	html, err := r.conv.cfg.Math(Math{Source: src, Display: display, Line: line, Column: col})
+	if err != nil {
+		detail := src
+		if len(detail) > maxMathDetail {
+			cut := maxMathDetail
+			for cut > 0 && !utf8.RuneStart(detail[cut]) {
+				cut--
+			}
+			detail = detail[:cut] + "…"
+		}
+		r.err = &Error{Code: ErrMath, Line: line, Column: col, Detail: detail, Err: err}
+		return
+	}
+	r.out.Write(html)
+}
+
+// isMathSpace: znaki, przy których dolar nie otwiera ani nie zamyka wzoru w wierszu.
+func isMathSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' }
+
+// mathCloser szuka zamknięcia wzoru otwartego serią n dolarów (1 albo 2), której koniec to pozycja from.
+// Zwraca pozycję zamykającej serii albo -1.
+//
+// Wzór w wierszu ($…$): za otwarciem nie stoi biały znak; zamyka go pojedynczy dolar, przed którym nie stoi
+// biały znak, a za którym nie stoi cyfra, więc „$5 i $10” zostaje tekstem. Wzór wystawiony ($$…$$): zamyka
+// go seria dokładnie dwóch dolarów, a treść nie jest pusta. Dolar po nieparzystej liczbie ukośników (\$)
+// należy do wzoru.
+//
+// To, czy dolar może zamykać, nie zależy od otwarcia, więc po nieudanym wyszukiwaniu żadne późniejsze
+// otwarcie tego samego rodzaju nie znajdzie zamknięcia: zapisujemy to i nie szukamy drugi raz.
+func (p *inlineParser) mathCloser(from, n int) int {
+	text := p.text
+	search := searchMathInline + n - 1
+	if n == 1 && (from >= len(text) || isMathSpace(text[from])) || p.noMatch[search] {
+		return -1
+	}
+	for j := from; j < len(text); {
+		k := bytes.IndexByte(text[j:], '$')
+		if k < 0 {
+			break
+		}
+		j += k
+		m := 1
+		for j+m < len(text) && text[j+m] == '$' {
+			m++
+		}
+		slashes := 0
+		for j-slashes > from && text[j-slashes-1] == '\\' {
+			slashes++
+		}
+		switch {
+		case slashes%2 == 1:
+			// \$ to znak dolara we wzorze; pozostałe dolary serii mogą zamykać
+			j++
+			continue
+		case n == 1 && m == 1 && j > from && !isMathSpace(text[j-1]) && (j+1 >= len(text) || !isDigit(text[j+1])):
+			return j
+		case n == 2 && m == 2:
+			if len(bytes.TrimSpace(text[from:j])) == 0 {
+				return -1 // $$ $$: pusty wzór to zwykły tekst; nie zapisujemy tego, bo dalej mogą być zamknięcia
+			}
+			return j
+		}
+		j += m
+	}
+	p.noMatch[search] = true
+	return -1
 }
 
 // reference zapisuje odwołanie w wierszu według odpowiedzi funkcji wywołującego.
