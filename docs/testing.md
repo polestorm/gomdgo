@@ -92,8 +92,11 @@ w `testdata/fuzz/FuzzRender/` obok siebie i trzeba je przenieść do repozytoriu
 
 ## Porównanie z parserem odniesienia
 
-Drugim osobnym modułem jest `cmd/gomdgo-mermaid` (polecenie z diagramami, ADR 0015). Jego testy
-(`TestDiagram`, `TestDiagramError`) puszcza się w jego katalogu: `cd cmd/gomdgo-mermaid && go vet . && go test .`.
+Drugim osobnym modułem jest `cmd/gomdgo-full` (polecenie z diagramami, kolorowaniem i wzorami, ADR 0015
+i 0020). Jego testy puszcza się w jego katalogu: `cd cmd/gomdgo-full && go vet . && go test .`. Test każdego
+dodatku ma znacznik dodatku, a `TestBuildTags` sprawdza, że dodatek jest obecny dokładnie wtedy, gdy jest
+wkompilowany; dlatego testy puszczamy też ze znacznikami, np. `go test -tags "nomermaid nohighlight nomath" .`
+(CI: bez znaczników, z każdym z osobna i ze wszystkimi naraz).
 Testy wspólnej części poleceń są w `internal/cli` i biegną z katalogu głównego.
 
 `tools/compare` to osobny moduł (`tools/compare/go.mod`, jedyne miejsce z zależnością od `goldmark`). Renderuje

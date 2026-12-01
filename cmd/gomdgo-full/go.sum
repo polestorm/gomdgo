@@ -1,0 +1,6 @@
+github.com/polestorm/gohighlightgo v0.1.2 h1:ENy4GYc3HaekMDVNfzCDklDaFzFbSSFuJdXxowPZsLg=
+github.com/polestorm/gohighlightgo v0.1.2/go.mod h1:gxO+RTFROLmG4yyyxbx9Bm3pppC2sXXpxfKvabn6jNQ=
+github.com/polestorm/gomathgo v0.0.0-20261201194215-b46580bf633d h1:XilZnTO/PR7EMJIi9Tzt524Ys/mmrzXlp3CQcG9qlyQ=
+github.com/polestorm/gomathgo v0.0.0-20261201194215-b46580bf633d/go.mod h1:Q90Sj/ZCeASst7ABlEdat3Akl3pcEzYsuAXdXGRYnjM=
+github.com/polestorm/gomermaidgo v0.1.0 h1:tMkVy5J64ek5qT9iOWrTzTr3W5j2qypgW8vw+SdlDfw=
+github.com/polestorm/gomermaidgo v0.1.0/go.mod h1:/i4aoJCRUfVwEuZnIUb7rHu0Q71mOURPeNvB2xfptmY=

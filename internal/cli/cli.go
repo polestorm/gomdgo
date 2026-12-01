@@ -1,7 +1,7 @@
 // Package cli zawiera wspólną część poleceń wiersza poleceń: flagi odpowiadające polom markdown.Config, odczyt
 // wejścia i zapis wyniku. Polecenie cmd/gomdgo woła Run bez rozszerzeń; polecenie łączące gomdgo z inną
-// biblioteką (cmd/gomdgo-mermaid, osobny moduł) przekazuje w Options funkcje dla bloków kodu
-// (docs/adr/0014-command-line.md, docs/adr/0015-combined-binary.md).
+// biblioteką (cmd/gomdgo-full, osobny moduł) przekazuje w Options funkcje dla bloków kodu i wzorów
+// (docs/adr/0014-command-line.md, docs/adr/0015-combined-binary.md, docs/adr/0020-full-command.md).
 package cli
 
 import (

@@ -60,8 +60,9 @@ kolumnę „Stan” w `docs/roadmap.md`.
   w przód, które może zawieść, musi zapamiętać niepowodzenie, a każdy nowy przypadek złośliwy trafia do
   `TestPathological`;
 - `cmd/gomdgo` to proste polecenie Markdown → HTML (ADR 0014): flagi odpowiadają polom `Config`, nie uruchamia
-  innych programów; kod poleceń jest w `internal/cli`; `cmd/gomdgo-mermaid` to osobny moduł, który dokłada
-  diagramy `gomermaidgo` przez `Config.CodeBlocks` (ADR 0015; testy puszczaj w jego katalogu); łączenie z `gomermaidgo` i `gopdfgo` należy do czwartego projektu, `../gopressgo`
+  innych programów; kod poleceń jest w `internal/cli`; `cmd/gomdgo-full` to osobny moduł, który dokłada
+  diagramy `gomermaidgo`, kolorowanie `gohighlightgo` i wzory `gomathgo`, każde wyłączane znacznikiem `nomermaid`,
+  `nohighlight`, `nomath` (ADR 0015 i 0020; testy puszczaj w jego katalogu, także ze znacznikami); łączenie z `gomermaidgo` i `gopdfgo` należy do czwartego projektu, `../gopressgo`
   (założony 2026-11-23). Jest pierwszym odbiorcą `gomdgo`: od niego przyjdą pliki wzorcowe do K8, a uwagi
   przekazane z tej strony leżą w `../gopressgo/docs/notes-from-gomdgo.md`;
 - miara postępu: `go test -v -run TestSpec ./markdown`; listy zaliczonych przykładów `testdata/spec/passing-*.txt` przepisuje

@@ -117,20 +117,32 @@ The flags mirror `Config`: `-raw-html escape|omit|pass`, `-schemes`, `-any-schem
 document. The command does not run other programs; a `mermaid` code block comes out as an ordinary code block.
 Exit codes: 0 success, 1 read, write or rendering error, 2 wrong arguments.
 
-### With diagrams: `gomdgo-mermaid`
+### With diagrams, highlighting and formulas: `gomdgo-full`
 
-The same command with one addition: a fenced code block with the language `mermaid` is drawn by
-[gomermaidgo](https://github.com/polestorm/gomermaidgo) and written as inline SVG. It lives in its own module
-inside this repository, so the library itself stays free of dependencies. Build it from a clone:
+The same command with three additions, all of them on by default:
+
+| Addition | Library | What it does | Build tag that removes it |
+|---|---|---|---|
+| diagrams | [gomermaidgo](https://github.com/polestorm/gomermaidgo) | a `mermaid` code block becomes inline SVG | `nomermaid` |
+| syntax highlighting | [gohighlightgo](https://github.com/polestorm/gohighlightgo) | code blocks in the languages it knows get coloured | `nohighlight` |
+| formulas | [gomathgo](https://github.com/polestorm/gomathgo) | `$…$`, `$$…$$` and a `math` block become MathML | `nomath` |
+
+It lives in its own module inside this repository, so the library itself stays free of dependencies. Build it
+from a clone:
 
 ```sh
-cd cmd/gomdgo-mermaid
-go build -ldflags="-s -w" .              # about 6.3 MB on macOS arm64
-./gomdgo-mermaid -standalone -o doc.html doc.md
+cd cmd/gomdgo-full
+go build -trimpath -ldflags="-s -w" .                         # all three, about 6.9 MB on macOS arm64
+go build -trimpath -ldflags="-s -w" -tags "nohighlight nomath" .  # diagrams only, about 6.3 MB
+./gomdgo-full -standalone -o doc.html doc.md
 ```
 
-The diagram is rendered in the same process, through `Config.CodeBlocks`, so raw HTML in the document is still
-escaped. A diagram that cannot be rendered stops the command with exit code 1 and the line of the block. Go has
-no optional dependencies, which is why this is a second command and not a build tag
-([adr/0015-combined-binary.md](adr/0015-combined-binary.md), in Polish). To wire in another renderer, write
-a `main.go` of your own against the library, as in the extension point example above.
+A removed addition is not in the binary at all; with all three tags the command is the same as `gomdgo`. The
+additions run in the same process, through `Config.CodeBlocks` and `Config.Math`, so raw HTML in the document
+is still escaped. With `-standalone` the stylesheets of the diagrams and of the highlighting theme (light or dark
+with the system, light on paper) go into `<head>`. A diagram or a formula that cannot be rendered stops the
+command with exit code 1 and its line in the document. Go has no optional dependencies, which is why this is a
+second command and not a build tag of `gomdgo`
+([adr/0015-combined-binary.md](adr/0015-combined-binary.md), [adr/0020-full-command.md](adr/0020-full-command.md),
+in Polish). To wire in another renderer, write a `main.go` of your own against the library, as in the extension
+point example above.

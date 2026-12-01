@@ -27,9 +27,13 @@ jobs:
         run: "! grep -q '^require' go.mod"
       - run: go vet ./...
       - run: go test ./...
-      - name: command with diagrams (separate module)
-        working-directory: cmd/gomdgo-mermaid
-        run: go vet . && go test .
+      - name: command with diagrams, highlighting and formulas (separate module)
+        working-directory: cmd/gomdgo-full
+        run: |
+          go vet . && go test .
+          for tags in nomermaid nohighlight nomath "nomermaid nohighlight nomath"; do
+            go vet -tags "$tags" . && go test -tags "$tags" .
+          done
       - name: comparison with other libraries (separate module)
         working-directory: tools/compare
         run: go vet ./... && go test ./...

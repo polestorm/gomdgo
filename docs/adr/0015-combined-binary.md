@@ -1,6 +1,7 @@
 # 0015 Jedna binarka z diagramami: osobny moduł `cmd/gomdgo-mermaid`
 
-Status: przyjęta · 2026-11-24 (polecenie właściciela; uzupełnia ADR 0014)
+Status: przyjęta · 2026-11-24 (polecenie właściciela; uzupełnia ADR 0014); punkty 3 i 4 zastąpione przez
+ADR 0020 (2026-12-01): moduł nazywa się teraz `cmd/gomdgo-full` i dokłada też kolorowanie i wzory
 
 ## Kontekst
 

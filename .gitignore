@@ -6,5 +6,5 @@
 /ref/
 # skompilowane programy narzędzi
 /tools/compare/compare
-/cmd/gomdgo-mermaid/gomdgo-mermaid
+/cmd/gomdgo-full/gomdgo-full
 /gomdgo
