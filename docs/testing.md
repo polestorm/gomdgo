@@ -65,22 +65,30 @@ Czas fuzzingu zapisujemy w tabeli pomiarów. Do kryterium K5 liczy się 24 h na 
 kodu biblioteki zeruje licznik, a wcześniejsze przebiegi są pomiarami pośrednimi (ADR 0012). Wejścia, które wywołały błąd, Go zapisuje
 w `testdata/fuzz/FuzzRender/`; trafiają do repozytorium jako testy regresji.
 
-Długi przebieg poza maszyną roboczą (Linux x86-64, bez instalowania Go): budujemy binarkę testową, kopiujemy ją
-z katalogiem `testdata/` i uruchamiamy z katalogu, w którym leży `testdata/`:
+Długi przebieg prowadzimy poza maszyną roboczą. Od 2026-11-30 pierwszym wyborem jest osobna stacja
+(Mac mini, Apple M5 Pro, 15 rdzeni, darwin/arm64) ze wspólną kolejką zadań dla wszystkich projektów rodziny;
+serwer Synology DS224+ (Intel J4125, linux/amd64) zostaje jako zapas. Na stację trafia stan commita
+(`git archive`), a binarka powstaje na miejscu:
 
 ```sh
-GOOS=linux GOARCH=amd64 go test -c -fuzz FuzzRender -o gomdgo.test ./markdown
-# na maszynie docelowej; katalog pamięci podręcznej musi być podany jawnie
-nohup nice -n 10 ./gomdgo.test -test.run xxx -test.fuzz FuzzRender -test.fuzztime 24h -test.parallel 3 \
-  -test.fuzzcachedir "$PWD/cache" > fuzz.log 2>&1 < /dev/null &
+go test -c -fuzz=Fuzz -o markdown.test ./markdown
+# z katalogu markdown/, bo testy czytają dane z ../testdata/
+./markdown.test -test.run '^$' -test.fuzz '^FuzzRender$' -test.fuzztime 1440m -test.fuzzminimizetime 10s \
+  -test.parallel 10 -test.timeout 0 -test.fuzzcachedir "$PWD/../../work/cache"
 ```
 
-Od 2026-11-24 pakiet biblioteki leży w `markdown/`, a testy czytają dane z `../testdata/`. Binarkę uruchamia
-się więc na maszynie zdalnej w podkatalogu (np. `~/gomdgo-fuzz/markdown/`), obok którego leży skopiowany
-katalog `testdata/`. Przebiegi rozpoczęte przed tą datą miały `testdata/` w katalogu roboczym.
+Binarkę budujemy zawsze z flagą `-fuzz`: bez niej nie ma instrumentacji pokrycia i fuzzer zmienia ziarna na
+ślepo. Początek dziennika ma zawierać `gathering baseline coverage`, a nie ostrzeżenie o braku instrumentacji;
+skrypt zadania traktuje to ostrzeżenie jako błąd. Oba przebiegi 24 h na Synology (2026-11-22 i 2026-11-24) miały
+instrumentację: ich dzienniki zaczynają się od `gathering baseline coverage`.
 
-Wynik to ostatnie wiersze `fuzz.log` (`PASS` albo opis błędu); wejście, które wywołało błąd, binarka zapisuje
-w `testdata/fuzz/FuzzRender/` obok siebie i trzeba je przenieść do repozytorium.
+Na serwerze bez Go (Synology) binarkę kompilujemy krzyżowo (`GOOS=linux GOARCH=amd64 go test -c -fuzz=Fuzz …`),
+kopiujemy z katalogiem `testdata/` i uruchamiamy z podkatalogu `markdown/`, obok którego leży `testdata/`
+(`-test.parallel` najwyżej 4).
+
+Wynik to ostatnie wiersze dziennika (`PASS` albo opis błędu); wejście, które wywołało błąd, binarka zapisuje
+w `testdata/fuzz/FuzzRender/` obok siebie i trzeba je przenieść do repozytorium. Korpus zebrany przez fuzzer
+(katalog `-test.fuzzcachedir`) przenosimy do następnego przebiegu jako korpus startowy.
 
 ## Porównanie z parserem odniesienia
 
@@ -133,6 +141,7 @@ po normalizacji.
 | 2026-11-23 | `6d8acc7` (kod biblioteki jak w `9c8577b`) | 652 / 652 | 24 / 24 | bez zmian: 681 / 683 (99,7%); dokumenty rzeczywiste 122 / 123 | **fuzzing do K5 (ADR 0012): 24 h 0 min bez błędu**, 1336,8 mln wywołań, 4860 wejść w korpusie; `FuzzRender` z binarki skompilowanej krzyżowo (linux/amd64), Synology DS224+ (Intel J4125), 3 procesy robocze, start 2026-11-22 11:44, koniec 2026-11-23 11:44; odczyt wyniku 2026-11-24; K5 spełnione dla tego kodu biblioteki, każda jego zmiana zeruje licznik |
 | 2026-11-24 | `681d498` (zmniejszenie pamięci) | 652 / 652 | 24 / 24 | bez zmian: 681 / 683 (99,7%) | węzeł drzewa 288 → 128 bajtów dla treści w wierszu, rezerwacja bufora wyniku: pamięć na dokumencie 260 kB 13,05 → 8,05 MB, czas 4,11 → 3,34 ms; wynik identyczny co do bajta z poprzednią wersją na 4048 plikach; zmiana kodu biblioteki, więc licznik K5 od nowa: fuzzing lokalny 90 s (13,4 mln wywołań) bez błędu, przebieg 24 h na Synology DS224+ rozpoczęty 2026-11-24 19:53 (wynik do dopisania) |
 | 2026-11-25 | po `fe0e929` (język bloku kodu bez rozróżniania wielkości liter, ADR 0018) | 652 / 652 | 24 / 24 | bez zmian | `Config.CodeBlocks` porównuje język bez rozróżniania wielkości liter, na prośbę właściciela przy kolorowaniu składni w `gohighlightgo`; zmiana kodu biblioteki, więc licznik K5 od nowa (przebieg z 2026-11-24 dotyczy poprzedniego kodu): fuzzing lokalny 120 s bez błędu; przebieg 24 h do powtórzenia na kandydacie do wydania |
+| 2026-11-30 | `bc9ca36` (wzory, ADR 0019) | 652 / 652 | 24 / 24 | bez zmian | `Config.Math`: `$…$`, `$$…$$` i blok `math` oddawane funkcji wywołującego; 99 przypadków w `TestPathological` (7 nowych); zmiana kodu biblioteki, więc licznik K5 od nowa: fuzzing lokalny 15 min, 4 procesy robocze, 78,1 mln wywołań bez błędu. Odczytany wynik przebiegu z 2026-11-24 (kod biblioteki z `681d498`, Synology DS224+, 3 procesy robocze, z instrumentacją pokrycia): 24 h 0 min bez błędu, 1417,1 mln wywołań, korpus 4860 → 4898 wejść; to pomiar pośredni, bo kod zmienił się potem dwa razy (ADR 0018 i 0019). Przebieg 24 h do K5 na `bc9ca36` zlecony 2026-11-30 w kolejce stacji M5 Pro (darwin/arm64, 10 procesów roboczych, korpus startowy 6391 wejść z obu wcześniejszych przebiegów); wynik do dopisania |
 
 Pomiar samego odniesienia, 2026-11-21, `goldmark` v1.8.7, po normalizacji: CommonMark 652 / 652; rozszerzenia GFM
 22 / 24. Dwa odstępstwa od specyfikacji GFM są zapisane w `differences.md` jako zapowiedziane różnice.

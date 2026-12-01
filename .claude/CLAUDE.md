@@ -46,7 +46,7 @@ kolumnę „Stan” w `docs/roadmap.md`.
   (`blockData` w `node.go`, mniej pamięci) i nowy przebieg 24 h na Synology od 2026-11-24 19:53, wynik w
   `~/gomdgo-fuzz/fuzz.log` na serwerze, do wpisania w `docs/testing.md`; 2026-11-25 kod biblioteki znów się zmienił
   (język bloku w `Config.CodeBlocks` bez rozróżniania wielkości liter, ADR 0018), więc ten przebieg jest pomiarem
-  pośrednim, a 24 h trzeba powtórzyć; 2026-11-30 doszły wzory (ADR 0019), nowy przebieg ma objąć obie zmiany; każda zmiana plików `*.go`
+  pośrednim, a 24 h trzeba powtórzyć; 2026-11-30 doszły wzory (ADR 0019); przebieg z 2026-11-24 skończył się bez błędu (pomiar pośredni, wpisany w `docs/testing.md`), a przebieg 24 h do K5 na `bc9ca36` (obie zmiany) czeka od 2026-11-30 w kolejce stacji M5 Pro: zadanie `~/fuzz/gomdgo/bc9ca36`, wynik w `work/journal.tsv` i `run.log`, do wpisania w `docs/testing.md`; każda zmiana plików `*.go`
   pakietu `markdown/` poza testami zeruje licznik, więc poprawki po dokumentach odbiorcy (K8) zbieraj w paczki;
   API według ADR 0005 (`New(Config).Parse(src).HTML()`), polityka bezpieczeństwa według ADR 0006, rozszerzenia
   według ADR 0007 i 0008 (`gfm.go`): GFM domyślnie włączone, `Config.Disable` wyłącza;
