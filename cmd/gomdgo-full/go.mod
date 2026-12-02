@@ -1,6 +1,6 @@
 module github.com/polestorm/gomdgo/cmd/gomdgo-full
 
-go 1.22
+go 1.26
 
 require github.com/polestorm/gomdgo v0.0.0
 

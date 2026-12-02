@@ -99,8 +99,8 @@ blackfriday implement an older Markdown dialect.
 
 ## Status
 
-Version 0.1.1: feature complete, hardening in progress. The API may still change before 1.0. Requires Go 1.22
-or newer.
+Version 0.1.1: feature complete, hardening in progress. The API may still change before 1.0. Requires Go 1.26
+or newer (the main branch; v0.1.1 works with Go 1.22).
 
 - CommonMark 0.31.2: 652 of 652 examples; GFM 0.29 extensions: 24 of 24.
 - Agreement with goldmark after HTML normalization: 681 of 683 inputs (specification examples and the project
