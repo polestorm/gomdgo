@@ -7,12 +7,12 @@ signing tags (2026-11-26) and are not signed again, because released tags are ne
 
 ## v0.2.0 (unreleased)
 
-Formulas, case-insensitive code block languages, a fix to code spans, and Go 1.26. The API only grows: code
-written for v0.1.1 builds and gives the same output, except for the fix below.
+Formulas, case-insensitive code block languages, fixes to code spans and tables, and Go 1.26. The API only
+grows: code written for v0.1.1 builds and gives the same output, except for the fixes below.
 
 The release waits for a 24-hour fuzzing campaign on its library code (criterion K5,
-`docs/adr/0012-fuzzing-on-release-candidate.md`): `FuzzRender` and `FuzzLookaheadMemo` on commit `e3e80b2`,
-running since 2026-12-16 ([test-log.md](test-log.md)).
+`docs/adr/0012-fuzzing-on-release-candidate.md`): `FuzzRender` and `FuzzLookaheadMemo` on the commit with
+both fixes ([test-log.md](test-log.md)).
 
 ### Added
 
@@ -23,8 +23,8 @@ running since 2026-12-16 ([test-log.md](test-log.md)).
   `KindMath` in `Document.Walk`, with its text from `Node.Text` and the new `Node.Display`; a failing
   `MathFunc` stops rendering with an `*Error` of code `ErrMath` (`math-renderer-failed`) whose `Detail` holds
   the start of the formula (up to 60 bytes).
-- `cmd/gomdgo-full`, a separate module that replaces `cmd/gomdgo-mermaid`: diagrams through gomermaidgo, syntax
-  highlighting through gohighlightgo and formulas through gomathgo, each removable with the build tag
+- `cmd/gomdgo-full`, a separate module that replaces `cmd/gomdgo-mermaid`: diagrams through gomermaidgo,
+  syntax highlighting through gohighlightgo and formulas through gomathgo v0.1.0, each removable with the tag
   `nomermaid`, `nohighlight` or `nomath` (`docs/adr/0020-full-command.md`). With all three tags it is the
   plain `cmd/gomdgo`.
 
@@ -42,6 +42,9 @@ running since 2026-12-16 ([test-log.md](test-log.md)).
   consumer that uses gomdgo as an oracle. The new test `TestLookaheadMemo` checks every short text from
   several alphabets, comparing the memoised search for the end of a code span or a formula with a search
   without memory; the new fuzzer `FuzzLookaheadMemo` does the same for any text.
+- A table row that ended with a backslash and no closing `|` lost its last cell (`x | y\` gave an empty cell),
+  and such a header row did not start a table. The backslash now stays in the cell, as in goldmark. Also
+  found by fuzzing in the same consumer.
 
 ## v0.1.1 (2026-11-25)
 

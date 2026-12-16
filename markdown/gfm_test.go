@@ -72,6 +72,10 @@ func TestTablesBeyondSpec(t *testing.T) {
 		{"- |a|\n  |-|\n  |b|\n- c", "<ul>\n<li>\n" + table("<th>a</th>\n", "<td>b</td>\n") + "</li>\n<li>c</li>\n</ul>\n"},
 		{"|a|\n|-|\n\n|b|", table("<th>a</th>\n") + "<p>|b|</p>\n"},
 		{"[r]: /u\n|[r]|\n|-|", table("<th><a href=\"/u\">r</a></th>\n")},
+		// ukośnik na końcu wiersza bez końcowego | (zgłoszenie z fuzzingu w gosformgo)
+		{"a | b\n--- | ---\nx | y\\\nz | w", table("<th>a</th>\n<th>b</th>\n", "<td>x</td>\n<td>y\\</td>\n", "<td>z</td>\n<td>w</td>\n")},
+		{"a | b\\\n--- | ---\nx | y", table("<th>a</th>\n<th>b\\</th>\n", "<td>x</td>\n<td>y</td>\n")},
+		{"|a|\n|-|\n|\\", table("<th>a</th>\n", "<td>\\</td>\n")},
 		{"| a |\n| :-: |\n| ~~b~~ www.x.pl |", table("<th align=\"center\">a</th>\n",
 			"<td align=\"center\"><del>b</del> <a href=\"http://www.x.pl\">www.x.pl</a></td>\n")},
 	})

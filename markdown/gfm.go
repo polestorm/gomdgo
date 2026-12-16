@@ -73,7 +73,8 @@ func splitTableRow(s []byte) []span {
 	cellStart := start
 	for i := start; i <= end; i++ {
 		if i < end {
-			if s[i] == '\\' {
+			if s[i] == '\\' && i+1 < end {
+				// ukośnik na końcu wiersza nie ma czego chronić: zostaje w komórce, a komórka się kończy
 				i++
 				continue
 			}
