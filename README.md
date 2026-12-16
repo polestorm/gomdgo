@@ -107,14 +107,17 @@ or newer (the main branch; v0.1.1 works with Go 1.22).
   corpus) and 122 of 123 real documents; every difference is explained in
   [docs/differences.md](docs/differences.md). Where goldmark differs from a specification, gomdgo follows the
   specification.
-- Fuzzing: 33 h 40 min in total (about 5 billion executions) without a failure, with a check that the output is
-  well-formed and safe. 24 hours of it ran on the code before the last change to the library (a reduction of
-  memory use on 2026-11-24); the 24-hour run on the current code is in progress.
+- Fuzzing: 57 h 40 min of wall-clock time in total (about 27 billion executions) without a failure, with a check
+  that the output is well-formed and safe. The library code of `bc9ca36` ran for 24 hours on ten cores
+  (240 core-hours, 22.0 billion executions) on 2026-12-02 and 2026-12-03. A fix to code spans on 2026-12-16
+  changed the library, so the 24-hour run is repeated before the next release; every run is listed in
+  [docs/test-log.md](docs/test-log.md).
 - Not yet done: the check against the documents of a first consumer.
 
 ## Documentation
 
 - [`docs/usage.md`](docs/usage.md): how to use the library and the commands.
+- [`docs/test-log.md`](docs/test-log.md): fuzzing campaigns and corpus runs, by release.
 - In Polish: [`docs/provenance.md`](docs/provenance.md) (sources and clean-room rules),
   [`docs/testing.md`](docs/testing.md) (tests, measurements, comparison with other libraries),
   [`docs/differences.md`](docs/differences.md) (differences from the reference parser),

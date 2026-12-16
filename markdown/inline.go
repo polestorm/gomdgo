@@ -318,7 +318,8 @@ func (p *inlineParser) add(k kind, off int) *node {
 	return n
 }
 
-// backtickCloser szuka od pozycji from serii dokładnie n znaków ` i zwraca jej początek albo -1.
+// backtickCloser szuka od pozycji from serii dokładnie n znaków ` i zwraca jej początek albo -1. Kolejne
+// wywołania dla jednego tekstu muszą mieć niemalejące from (parser idzie od lewej do prawej).
 func (p *inlineParser) backtickCloser(from, n int) int {
 	if p.btScanned {
 		if last, ok := p.btLast[n]; !ok || last < from {
@@ -342,7 +343,11 @@ func (p *inlineParser) backtickCloser(from, n int) int {
 		if p.btLast == nil {
 			p.btLast = map[int]int{}
 		}
-		p.btLast[m] = j
+		// Tylko w przód: przebieg, który znalazł zamknięcie, mija wcześniejsze serie i nie może nadpisać
+		// położenia zapamiętanego przez wcześniejszy przebieg do końca tekstu.
+		if last, ok := p.btLast[m]; !ok || j > last {
+			p.btLast[m] = j
+		}
 		j += m
 	}
 	p.btScanned = true
