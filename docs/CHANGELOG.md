@@ -1,0 +1,56 @@
+# Changelog
+
+Versions follow semantic versioning. In 0.x the API may grow; an incompatible change needs a decision record in
+`docs/adr/`. Release tags are signed from v0.2.0 on; v0.1.0 and v0.1.1 were tagged before the family started
+signing tags (2026-11-26) and are not signed again, because released tags are never moved
+(`docs/adr/0017-version-0.1.1-and-immutable-tags.md`).
+
+## v0.2.0 (unreleased)
+
+Formulas, case-insensitive code block languages, a fix to code spans, and Go 1.26. The API only grows: code
+written for v0.1.1 builds and gives the same output, except for the fix below.
+
+The release waits for a 24-hour fuzzing campaign on its library code (criterion K5,
+`docs/adr/0012-fuzzing-on-release-candidate.md`): `FuzzRender` and `FuzzLookaheadMemo` on commit `e3e80b2`,
+running since 2026-12-16 ([test-log.md](test-log.md)).
+
+### Added
+
+- Formulas through the new `Config.Math` (`docs/adr/0019-math.md`): `$…$` in a line, `$$…$$` displayed, and a
+  fenced block with the language `math`. The text of a formula goes to the caller's `MathFunc` as a `Math` value
+  (source, display flag, line and column), and its result is put into the document as it is; gomdgo does not
+  render formulas itself. Without `Config.Math` a dollar is an ordinary character, as before. A formula is
+  `KindMath` in `Document.Walk`, with its text from `Node.Text` and the new `Node.Display`; a failing
+  `MathFunc` stops rendering with an `*Error` of code `ErrMath` (`math-renderer-failed`) whose `Detail` holds
+  the start of the formula (up to 60 bytes).
+- `cmd/gomdgo-full`, a separate module that replaces `cmd/gomdgo-mermaid`: diagrams through gomermaidgo, syntax
+  highlighting through gohighlightgo and formulas through gomathgo, each removable with the build tag
+  `nomermaid`, `nohighlight` or `nomath` (`docs/adr/0020-full-command.md`). With all three tags it is the
+  plain `cmd/gomdgo`.
+
+### Changed
+
+- The language of a code block is matched to the keys of `Config.CodeBlocks` without regard to case, so
+  ```` ```Go ```` reaches the function registered under `go`. The function and the `language-` class still get
+  the language as written (`docs/adr/0018-code-block-language-case.md`).
+- Go 1.26 is the minimum version (`docs/adr/0021-go-1.26.md`). v0.1.1 stays available for Go 1.22.
+
+### Fixed
+
+- A code span after an unmatched run of backticks could be left as text when an earlier code span contained
+  a backtick: `` ```a ``b`c`` `d` `` gave `` `d` `` instead of `<code>d</code>`. Found by fuzzing in a
+  consumer that uses gomdgo as an oracle. The new test `TestLookaheadMemo` checks every short text from
+  several alphabets, comparing the memoised search for the end of a code span or a formula with a search
+  without memory; the new fuzzer `FuzzLookaheadMemo` does the same for any text.
+
+## v0.1.1 (2026-11-25)
+
+The same library code as v0.1.0 on GitHub, with the documentation of the public API in English. Use this
+version instead of v0.1.0: the v0.1.0 tag was moved once on the day it was made, so two different contents
+exist under that name (`docs/adr/0017-version-0.1.1-and-immutable-tags.md`). Requires Go 1.22.
+
+## v0.1.0 (2026-11-24)
+
+The first version: CommonMark 0.31.2 (652 of 652 examples) and the GFM extensions (24 of 24 examples), safe
+output by default, extension points for code blocks and references, alerts and footnotes, `Document.Walk`, and
+the command `cmd/gomdgo`. Do not use it; see v0.1.1.

@@ -117,6 +117,7 @@ or newer (the main branch; v0.1.1 works with Go 1.22).
 ## Documentation
 
 - [`docs/usage.md`](docs/usage.md): how to use the library and the commands.
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md): what changed in each version.
 - [`docs/test-log.md`](docs/test-log.md): fuzzing campaigns and corpus runs, by release.
 - In Polish: [`docs/provenance.md`](docs/provenance.md) (sources and clean-room rules),
   [`docs/testing.md`](docs/testing.md) (tests, measurements, comparison with other libraries),
