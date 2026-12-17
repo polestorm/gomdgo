@@ -107,8 +107,8 @@ Requires Go 1.26 or newer (v0.1.1 works with Go 1.22).
   corpus) and 122 of 123 real documents; every difference is explained in
   [docs/differences.md](docs/differences.md). Where goldmark differs from a specification, gomdgo follows the
   specification.
-- Fuzzing: 57 h 40 min of wall-clock time in total (about 27 billion executions) without a failure, with a check
-  that the output is well-formed and safe. The library code of `bc9ca36` ran for 24 hours on ten cores
+- Fuzzing: 89 h 40 min of wall-clock time in total in the runs of 30 minutes or more (about 42 billion
+  executions) without a failure, with a check that the output is well-formed and safe. The library code of `bc9ca36` ran for 24 hours on ten cores
   (240 core-hours, 22.0 billion executions) on 2026-12-02 and 2026-12-03. Two fixes on 2026-12-16 changed the
   library; the code of v0.2.0 (`8bf5046`) then ran 24 core-hours for each of its two fuzzers (6.8 billion
   executions) without a failure. Every run is listed in [docs/test-log.md](docs/test-log.md).
