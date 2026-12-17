@@ -99,8 +99,8 @@ blackfriday implement an older Markdown dialect.
 
 ## Status
 
-Version 0.1.1: feature complete, hardening in progress. The API may still change before 1.0. Requires Go 1.26
-or newer (the main branch; v0.1.1 works with Go 1.22).
+Version 0.2.0 (2026-12-17): feature complete, hardening in progress. The API may still change before 1.0.
+Requires Go 1.26 or newer (v0.1.1 works with Go 1.22).
 
 - CommonMark 0.31.2: 652 of 652 examples; GFM 0.29 extensions: 24 of 24.
 - Agreement with goldmark after HTML normalization: 681 of 683 inputs (specification examples and the project
@@ -109,9 +109,9 @@ or newer (the main branch; v0.1.1 works with Go 1.22).
   specification.
 - Fuzzing: 57 h 40 min of wall-clock time in total (about 27 billion executions) without a failure, with a check
   that the output is well-formed and safe. The library code of `bc9ca36` ran for 24 hours on ten cores
-  (240 core-hours, 22.0 billion executions) on 2026-12-02 and 2026-12-03. A fix to code spans on 2026-12-16
-  changed the library, so the 24-hour run is repeated before the next release; every run is listed in
-  [docs/test-log.md](docs/test-log.md).
+  (240 core-hours, 22.0 billion executions) on 2026-12-02 and 2026-12-03. Two fixes on 2026-12-16 changed the
+  library; the code of v0.2.0 (`8bf5046`) then ran 24 core-hours for each of its two fuzzers (6.8 billion
+  executions) without a failure. Every run is listed in [docs/test-log.md](docs/test-log.md).
 - Not yet done: the check against the documents of a first consumer.
 
 ## Documentation

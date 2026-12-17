@@ -5,14 +5,14 @@ Versions follow semantic versioning. In 0.x the API may grow; an incompatible ch
 signing tags (2026-11-26) and are not signed again, because released tags are never moved
 (`docs/adr/0017-version-0.1.1-and-immutable-tags.md`).
 
-## v0.2.0 (unreleased)
+## v0.2.0 (2026-12-17)
 
 Formulas, case-insensitive code block languages, fixes to code spans and tables, and Go 1.26. The API only
 grows: code written for v0.1.1 builds and gives the same output, except for the fixes below.
 
-The release waits for a 24-hour fuzzing campaign on its library code (criterion K5,
-`docs/adr/0012-fuzzing-on-release-candidate.md`): `FuzzRender` and `FuzzLookaheadMemo` on the commit with
-both fixes ([test-log.md](test-log.md)).
+Tagged after 24 core-hours of fuzzing for each of `FuzzRender` and `FuzzLookaheadMemo` on the library code of
+the release, `8bf5046`, without a failure (criterion K5, `docs/adr/0012-fuzzing-on-release-candidate.md`;
+[test-log.md](test-log.md)). The tag is signed.
 
 ### Added
 
