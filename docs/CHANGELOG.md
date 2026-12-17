@@ -5,6 +5,23 @@ Versions follow semantic versioning. In 0.x the API may grow; an incompatible ch
 signing tags (2026-11-26) and are not signed again, because released tags are never moved
 (`docs/adr/0017-version-0.1.1-and-immutable-tags.md`).
 
+## Unreleased
+
+Three fixes found by a new differential fuzzer that compares the output of gomdgo with goldmark
+(`FuzzDifferential` in `tools/compare`; every difference that is not a bug is listed in
+`docs/differences.md`). The library code changed, so the next release waits for 24 core-hours of fuzzing on it
+(criterion K5).
+
+### Fixed
+
+- An extended www autolink needs a valid domain with a period after `www.`, as the GFM specification says:
+  `www.example` is no longer a link; `www.example.com` still is.
+- With `Config.SingleTilde`, tildes follow the "multiple of 3" rule of emphasis, as the reference parser does,
+  which this option exists to match: `~~a~b` stays text instead of `~<del>a</del>b`. Without the option only
+  runs of two tildes are delimiters and nothing changes.
+- A line of only spaces inside a fenced code block in a list item loses the indentation of the item, like any
+  other line of the block: in an item indented by two columns, a line of four spaces keeps two, not four.
+
 ## v0.2.0 (2026-12-17)
 
 Formulas, case-insensitive code block languages, fixes to code spans and tables, and Go 1.26. The API only

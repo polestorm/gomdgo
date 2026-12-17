@@ -461,8 +461,10 @@ func (p *inlineParser) processEmphasis(bottom *delim) {
 			if opener.ch != closer.ch || !opener.canOpen {
 				continue
 			}
-			// Reguła „sumy podzielnej przez 3” dla serii, które mogą i otwierać, i zamykać.
-			if closer.ch != '~' && (opener.canClose || closer.canOpen) && (opener.orig+closer.orig)%3 == 0 &&
+			// Reguła „sumy podzielnej przez 3” dla serii, które mogą i otwierać, i zamykać. Obejmuje też tyldy:
+			// przy samych seriach ~~ (suma 4) nic nie zmienia, a z Config.SingleTilde daje zachowanie odniesienia,
+			// dla którego ta opcja istnieje (~~a~b to tekst, ADR 0008).
+			if (opener.canClose || closer.canOpen) && (opener.orig+closer.orig)%3 == 0 &&
 				(opener.orig%3 != 0 || closer.orig%3 != 0) {
 				continue
 			}

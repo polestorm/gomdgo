@@ -124,6 +124,10 @@ func TestCompatibilityOptions(t *testing.T) {
 		{"~ a ~", "<p>~ a ~</p>\n"},
 		{"~a~b~", "<p><del>a</del>b~</p>\n"},
 		{"~a~ ~~b~~ ~~~c~~~", "<p><del>a</del> <del>b</del> ~~~c~~~</p>\n"},
+		// reguła sumy podzielnej przez 3 (FuzzDifferential w tools/compare, 2026-12-17)
+		{"~~a~b", "<p>~~a~b</p>\n"},
+		{"x~~a~", "<p>x~~a~</p>\n"},
+		{"~a~~b", "<p>~a~~b</p>\n"},
 		{"|a|b|c|\n|:-|:-:|-:|\n|d|e|f|", "<table>\n<thead>\n<tr>\n<th style=\"text-align:left\">a</th>\n" +
 			"<th style=\"text-align:center\">b</th>\n<th style=\"text-align:right\">c</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n" +
 			"<td style=\"text-align:left\">d</td>\n<td style=\"text-align:center\">e</td>\n<td style=\"text-align:right\">f</td>\n</tr>\n</tbody>\n</table>\n"},
@@ -167,6 +171,8 @@ func TestAutolinksBeyondSpec(t *testing.T) {
 			a("http://www.example.com", "www.example.com") + ".</p>\n"},
 		{"*www.example.com* (https://example.com/a_b_c) ~~www.x.pl~~", "<p><em>" + a("http://www.example.com", "www.example.com") +
 			"</em> (" + a("https://example.com/a_b_c", "https://example.com/a_b_c") + ") <del>" + a("http://www.x.pl", "www.x.pl") + "</del></p>\n"},
+		// domena po „www.” musi mieć kropkę (FuzzDifferential w tools/compare, 2026-12-17)
+		{"www.example www.e www.example.com", "<p>www.example www.e " + a("http://www.example.com", "www.example.com") + "</p>\n"},
 		{"xwww.example.com ahttp://example.com http://localhost www. www.a_b.pl www.a_b.c.pl", "<p>xwww.example.com ahttp://example.com http://localhost www. www.a_b.pl " +
 			a("http://www.a_b.c.pl", "www.a_b.c.pl") + "</p>\n"},
 		{"[www.example.com](/x) [a www.example.com b](/y) ![www.example.com](/z)", "<p><a href=\"/x\">www.example.com</a> <a href=\"/y\">a www.example.com b</a> <img src=\"/z\" alt=\"www.example.com\" /></p>\n"},

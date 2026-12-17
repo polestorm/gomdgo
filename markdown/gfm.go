@@ -270,7 +270,9 @@ func linkify(n *node) *node {
 		switch text[j] {
 		case 'w':
 			if bytes.HasPrefix(text[j:], []byte("www.")) && autolinkBoundary(text, j, n) {
-				if a, b = j, urlEnd(text, j, j); b > 0 {
+				// poprawna domena to tekst po „www.” (GFM: „www. followed by a valid domain”), więc www.example
+				// nie jest odnośnikiem, a www.example.com jest
+				if a, b = j, urlEnd(text, j, j+4); b > 0 {
 					dest = "http://" + string(text[a:b])
 				}
 			}

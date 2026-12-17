@@ -15,6 +15,7 @@
 | publiczne drzewo | `TestWalk` | każdy rodzaj węzła z pozycją i cechami widziany przez `Document.Walk`; pary wejście–wyjście; równoległość z renderowaniem |
 | powtarzalność | `TestDeterministic` | kilka renderowań daje ten sam wynik |
 | odporność | `FuzzRender` | dowolne wejście: bez paniki, poprawny fragment HTML (`checkFragment`), wynik powtarzalny; ziarna: wszystkie przykłady obu specyfikacji |
+| poprawność wobec odniesienia | `FuzzDifferential` w `tools/compare` | dowolne wejście daje po normalizacji ten sam HTML co `goldmark`, poza konstrukcjami z udokumentowaną różnicą (`knownDifference`, wiersze 3, 5–7 i 9–39 w `docs/differences.md`); ziarna: przykłady obu specyfikacji i korpus własny; nie wchodzi do K5 |
 | patologiczne | `TestPathological` | głębokie zagnieżdżenia, długie serie ograniczników i nawiasów, wiele odsyłaczy: czas rośnie liniowo (porównanie dwóch rozmiarów różniących się 16 razy) |
 | drzewo i pozycje | `TestBlockPositions`, `TestInlinePositions`, `TestReferenceDefinitions` | rodzaje węzłów z wierszem i kolumną (ADR 0003); zapisane definicje odsyłaczy |
 | wydajność | `BenchmarkCorpus` w `tools/compare` | porównanie z `goldmark` (kryterium K7) na przykładach specyfikacji, korpusie własnym i dużym dokumencie |
@@ -64,6 +65,18 @@ go test -run xxx -fuzz FuzzRender -fuzztime 10m ./markdown
 Czas fuzzingu zapisujemy w tabeli pomiarów. Do kryterium K5 liczy się 24 h na kandydacie do wydania; każda zmiana
 kodu biblioteki zeruje licznik, a wcześniejsze przebiegi są pomiarami pośrednimi (ADR 0012). Wejścia, które wywołały błąd, Go zapisuje
 w `testdata/fuzz/FuzzRender/`; trafiają do repozytorium jako testy regresji.
+
+`FuzzRender` sprawdza bezpieczeństwo i kodowanie wyniku, nie jego poprawność. Poprawność sprawdza fuzzer różnicowy
+w module `tools/compare` (od 2026-12-17):
+
+```sh
+cd tools/compare && go test -run xxx -fuzz FuzzDifferential -fuzztime 10m .
+```
+
+Różnica wyniku zatrzymuje go i minimalizuje wejście. Przegląd różnicy kończy się poprawką `gomdgo` z testem
+w bibliotece albo nowym wierszem w `docs/differences.md` i filtrem w `knownDifference`. Ze zmienną
+`GOMDGO_DIFFLOG=<plik>` fuzzer tylko dopisuje krótkie różnice do pliku i biegnie dalej; tak rozpoznaje się klasy
+różnic. Kampanie zlecamy jak dla biblioteki (`fuzzboard submit gomdgo 24h tools/compare:FuzzDifferential`).
 
 Długi przebieg prowadzimy poza maszyną roboczą. Od 2026-11-30 pierwszym wyborem jest osobna stacja
 (Mac mini, Apple M5 Pro, 15 rdzeni, darwin/arm64) ze wspólną kolejką zadań dla wszystkich projektów rodziny;
@@ -149,6 +162,7 @@ po normalizacji.
 | 2026-12-16 | po `6409c5b` (kod w wierszu po niesparowanej serii `) | 652 / 652 | 24 / 24 | bez zmian: 681 / 683 (99,7%) | błąd zgłoszony z fuzzingu w `gosformgo` (gomdgo jako wyrocznia): `backtickCloser` w przebiegu, który znalazł zamknięcie, nadpisywał zapamiętane położenie ostatniej serii danej długości wcześniejszym, więc późniejszy kod w wierszu (np. ``` ```a ``b`c`` `d` ```) zostawał tekstem; poprawka: położenie zapisujemy tylko w przód. Nowe testy: `TestCodeSpansBeyondSpec` i `TestLookaheadMemo` (każdy tekst do 17 znaków z ` i liter, do 9 z dolarami, do 8 z mieszanki: wyszukiwanie z pamięcią daje to samo co bez niej; wykrywa dawny błąd) oraz fuzzer `FuzzLookaheadMemo`. `FuzzRender` sprawdza tylko bezpieczeństwo i poprawność kodowania wyniku, nie zgodność, dlatego 240 godzin rdzenia go nie znalazło. Zmiana kodu biblioteki, więc licznik K5 od nowa |
 | 2026-12-16 | `e3e80b2` + poprawka tabel | 652 / 652 | 24 / 24 | bez zmian: 681 / 683 (99,7%) | kampania na `e3e80b2` na stacji M5 Pro (6 + 6 procesów, 4 h, z korpusem startowym z kampanii na `bc9ca36`): `FuzzRender` 24 godziny rdzenia, 2,38 mld wywołań, `FuzzLookaheadMemo` 24 godziny rdzenia, 4,42 mld wywołań, bez błędu; `docs/test-log.md`. Pomiar pośredni, bo tego samego dnia przyszło drugie zgłoszenie z `gosformgo`: wiersz tabeli zakończony ukośnikiem (bez końcowego `|`) gubił ostatnią komórkę, a taki wiersz nagłówka nie dawał tabeli (`splitTableRow` w `gfm.go`: ukośnik przeskakiwał koniec wiersza); poprawka: ukośnik na końcu zostaje w komórce, wynik zgodny z `goldmark`; trzy przypadki w `TestTablesBeyondSpec`. Zmiana kodu biblioteki, więc licznik K5 od nowa |
 | 2026-12-17 | `8bf5046` (obie poprawki z 2026-12-16; v0.2.0) | – | – | – | **kampania fuzzingu K5** na stacji M5 Pro (go1.26.6 darwin/arm64, binarka z instrumentacją pokrycia, 6 + 6 procesów, 4 h, 2026-12-16 21:52 – 2026-12-17 01:52, z korpusem startowym z kampanii na `e3e80b2`): `FuzzRender` 24 godziny rdzenia, 2,39 mld wywołań, 19 nowych wejść; `FuzzLookaheadMemo` 24 godziny rdzenia, 4,42 mld wywołań, 3 nowe wejścia; bez błędu. **K5 spełnione** na kodzie biblioteki z `8bf5046`; wydanie v0.2.0 z podpisanym znacznikiem; `docs/test-log.md` |
+| 2026-12-17 | po `1a0c5e6` (fuzzer różnicowy, trzy poprawki) | 652 / 652 | 24 / 24 | bez zmian: 681 / 683 (99,7%) | nowy fuzzer `FuzzDifferential` w `tools/compare` (wynik `gomdgo` i `goldmark` po normalizacji). Rozpoznanie w trybie zapisu różnic: 13 przebiegów po 60–115 s na Macu właściciela (`-parallel 2`). Ocena każdej klasy według tekstu specyfikacji dała 31 nowych wierszy w `docs/differences.md` (9–39; w większości `goldmark` odbiega od CommonMark 0.31.2 albo GFM) i trzy błędy `gomdgo`: autolink `www.` z domeną bez kropki (`www.example`; GFM: po `www.` poprawna domena z kropką), brak reguły sumy podzielnej przez 3 dla tyld przy `Config.SingleTilde` (`~~a~b`; opcja ma dawać zachowanie odniesienia), wcięcie pozycji listy w wierszu z samych odstępów w bloku kodu z płotem (`- ```\n  a\n    \n`). Poprawki z testami (`TestAutolinks`, `TestCompatibilityOptions`, `TestBlankLinesInContainers`) zmieniły kod biblioteki, więc K5 trzeba powtórzyć przed v0.2.1 |
 
 Pomiar samego odniesienia, 2026-11-21, `goldmark` v1.8.7, po normalizacji: CommonMark 652 / 652; rozszerzenia GFM
 22 / 24. Dwa odstępstwa od specyfikacji GFM są zapisane w `differences.md` jako zapowiedziane różnice.

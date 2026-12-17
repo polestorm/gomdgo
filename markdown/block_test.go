@@ -378,3 +378,16 @@ func TestPathological(t *testing.T) {
 		}
 	}
 }
+
+// REQ: BLK-008 BLK-014
+// TestBlankLinesInContainers: wiersz z samych odstępów w bloku kodu z płotem traci wcięcie kontenera, tak jak
+// wiersz z treścią; odstępy ponad wcięcie zostają (FuzzDifferential w tools/compare, 2026-12-17).
+func TestBlankLinesInContainers(t *testing.T) {
+	checkCases(t, defaultConverter, [][2]string{
+		{"- ```\n  a\n    \n  b\n  ```", "<ul>\n<li>\n<pre><code>a\n  \nb\n</code></pre>\n</li>\n</ul>\n"},
+		{"1. ```\n   x\n  \t\n   y\n   ```", "<ol>\n<li>\n<pre><code>x\n \ny\n</code></pre>\n</li>\n</ol>\n"},
+		{"- ```\n  a\n \n  ```", "<ul>\n<li>\n<pre><code>a\n\n</code></pre>\n</li>\n</ul>\n"},
+		{"> ```\n> a\n>    \n> ```", "<blockquote>\n<pre><code>a\n   \n</code></pre>\n</blockquote>\n"},
+		{"- a\n\n      code\n        \n      more", "<ul>\n<li>\n<p>a</p>\n<pre><code>code\n  \nmore\n</code></pre>\n</li>\n</ul>\n"},
+	})
+}

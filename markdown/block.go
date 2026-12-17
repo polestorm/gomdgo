@@ -336,7 +336,11 @@ func (p *parser) continues(n *node, c *cursor) bool {
 		indent, j := c.indent()
 		if j == len(c.s) {
 			// Pusty wiersz należy do elementu, który ma już treść; element zaczęty pustym wierszem
-			// kończy się na drugim pustym.
+			// kończy się na drugim pustym. Wcięcie elementu zdejmujemy i z pustego wiersza, żeby odstępy
+			// ponad nie trafiły do bloku kodu z płotem bez wcięcia kontenera (FuzzDifferential, 2026-12-17).
+			if n.first != nil {
+				c.skipCols(min(indent, n.contentIndent))
+			}
 			return n.first != nil
 		}
 		if indent < n.contentIndent {
