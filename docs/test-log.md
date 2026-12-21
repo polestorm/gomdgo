@@ -28,3 +28,19 @@ both parts. v0.2.0 was tagged on 2026-12-17.
 
 | Date | Commit | Corpus | Result | Raw result |
 |---|---|---|---|---|
+
+## v0.2.1 (2026-12-21; library code as in `f36424e`)
+
+### Fuzzing
+
+| Fuzzer | Where | From – to | Wall-clock | Processes | Core-hours | Executions | New inputs | Failures |
+|---|---|---|---|---|---|---|---|---|
+| `markdown.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores, darwin/arm64, go1.26.6), `f36424e`, starting corpus from the `8bf5046` campaign | 2026-12-18 00:45 – 06:45 | 6 h | 4 | 24.0 | 2 453 296 020 | 44 | none |
+| `markdown.FuzzLookaheadMemo` | M5 Pro (Apple M5 Pro, 15 cores, darwin/arm64, go1.26.6), `f36424e`, starting corpus from the `8bf5046` campaign | 2026-12-18 00:45 – 06:45 | 6 h | 4 | 24.0 | 4 213 901 041 | 1 | none |
+| `tools/compare.FuzzDifferential` | M5 Pro (Apple M5 Pro, 15 cores, darwin/arm64, go1.26.6), `f36424e` | 2026-12-18 00:45 (14 s) | 14 s | 4 | 0.0 | 208 905 | – | 1 difference from `goldmark` (`* A\n\n  *\n\n  0`): `gomdgo` follows the specification, row 34 of [differences.md](differences.md) |
+
+The two runs of `FuzzRender` and `FuzzLookaheadMemo` meet criterion K5 on the library code of `f36424e`
+(`docs/adr/0012-fuzzing-on-release-candidate.md`). `FuzzDifferential` stops at the first difference; the difference
+it found and fourteen more found in short local runs afterwards (up to 2 minutes each, `-parallel 2`) are all
+documented in [differences.md](differences.md) (rows 40–47 and new examples in rows 13, 19, 23, 30, 34, 39); none of
+them was a bug in `gomdgo`, so the library code did not change. v0.2.1 was tagged on 2026-12-21.

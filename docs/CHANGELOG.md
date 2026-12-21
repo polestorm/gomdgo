@@ -5,12 +5,15 @@ Versions follow semantic versioning. In 0.x the API may grow; an incompatible ch
 signing tags (2026-11-26) and are not signed again, because released tags are never moved
 (`docs/adr/0017-version-0.1.1-and-immutable-tags.md`).
 
-## Unreleased
+## v0.2.1 (2026-12-21)
 
 Three fixes found by a new differential fuzzer that compares the output of gomdgo with goldmark
 (`FuzzDifferential` in `tools/compare`; every difference that is not a bug is listed in
-`docs/differences.md`). The library code changed, so the next release waits for 24 core-hours of fuzzing on it
-(criterion K5).
+`docs/differences.md`). The API does not change.
+
+Tagged after 24 core-hours of fuzzing for each of `FuzzRender` and `FuzzLookaheadMemo` on the library code of
+the release, `f36424e`, without a failure (criterion K5, `docs/adr/0012-fuzzing-on-release-candidate.md`;
+[test-log.md](test-log.md)). The tag is signed.
 
 ### Fixed
 
