@@ -103,6 +103,25 @@ func FuzzDifferential(f *testing.F) {
 // emptyCodeClass to klasa języka pustego bloku kodu: goldmark ją pomija, gdy blok nie ma treści (różnica 16).
 var emptyCodeClass = regexp.MustCompile(`<code class="language-[^"]*"></code>`)
 
+// tableNonInterrupt znajduje wiersz z samych "=" albo z samym znacznikiem listy (różnica 41).
+var tableNonInterrupt = regexp.MustCompile(`(?m)^[ \t>]*(?:=+|[-*+]|[0-9]{1,9}[.)])[ \t]*$`)
+
+// escapeAfterBackslashBreak znajduje "\" przed twardym złamaniem ze spacji i "\" na początku następnego wiersza
+// (różnica 42).
+var escapeAfterBackslashBreak = regexp.MustCompile(`\\[ \t]{2,}\r?\n[ \t>]*\\`)
+
+// longScheme znajduje "<" i schemat dłuższy niż 32 znaki (różnica 44).
+var longScheme = regexp.MustCompile(`<[A-Za-z][-A-Za-z0-9+.]{32,}:`)
+
+// blankRefLabel znajduje "][" i "]" z samymi odstępami i końcem wiersza pomiędzy (różnica 46).
+var blankRefLabel = regexp.MustCompile(`\]\[[ \t]*\r?\n[ \t\r\n]*\]`)
+
+// taskBreak znajduje znacznik zadania, po którym do końca wiersza są same odstępy albo "\\" (różnica 47).
+var taskBreak = regexp.MustCompile(`\[[ xX]\](?:[ \t]{2,}|[ \t]*\\)\r?\n`)
+
+// quoteDelimiter znajduje wiersz cytatu, w którym zaraz po ">" stoi ogranicznik "*", "_" albo "~" (różnica 40).
+var quoteDelimiter = regexp.MustCompile(`(?m)^ {0,3}(?:> ?)*>[*_~]`)
+
 // normalize to htmlnorm.Normalize z usunięciem różnic, których nie da się rozpoznać po wejściu. Końcowe
 // odstępy są pomijane: blok HTML na końcu wejścia bez znaku nowego wiersza goldmark kończy bez niego.
 func normalize(s string) string {
@@ -122,6 +141,20 @@ func knownDifference(src []byte) bool {
 		return true // domena autolinku spoza małych liter: goldmark stosuje własne reguły domen (różnica 22)
 	case bytes.Contains(src, []byte("\\\\\\\n")) || bytes.Contains(src, []byte("\\\\\\\r")):
 		return true // "\\\" przed końcem wiersza: znak "\" i twarde złamanie wiersza (różnica 32)
+	case bytes.IndexByte(src, '|') >= 0 && tableNonInterrupt.Match(src):
+		return true // po tabeli wiersz, który nie przerwałby akapitu ("=", pusta pozycja listy): u nas wiersz tabeli (różnica 41)
+	case escapeAfterBackslashBreak.Match(src):
+		return true // "\" i twarde złamanie, w następnym wierszu ucieczka: goldmark jej nie rozwija (różnica 42)
+	case autolinkAfterBracket(src):
+		return true // rozszerzony autolink po "[" w tym samym bloku: goldmark go nie rozpoznaje (różnica 45)
+	case blankRefLabel.Match(src):
+		return true // "[a][\n]": drugi nawias to tekst, nie etykieta ani "[]" (różnica 46)
+	case taskBreak.Match(src):
+		return true // znacznik zadania i twarde złamanie: u nas <br>, w goldmark spacja (różnica 47)
+	case longScheme.Match(src):
+		return true // schemat dłuższy niż 32 znaki nie tworzy autolinku (różnica 44)
+	case quoteDelimiter.Match(src):
+		return true // "*", "_" albo "~" tuż po ">": goldmark bierze ">" za znak przed ogranicznikiem (różnica 40)
 	case nestedEmptyItem(src):
 		return true // pusta pozycja listy zagnieżdżona w pozycji, po niej pusty wiersz (różnica 34)
 	case emptyItemThenList(src):
@@ -132,8 +165,12 @@ func knownDifference(src []byte) bool {
 		// pusty wiersz w niezamkniętym bloku HTML typu 2–5 nie rozdziela pozycji listy, więc lista zostaje
 		// zwarta; goldmark robi ją luźną (różnica 39)
 		return true
+	case fenceInList(src) && blankLine.Match(src):
+		return true // pusty wiersz w niezamkniętym bloku kodu z płotem w pozycji listy, jak wyżej (różnica 39)
 	case longLabel(src):
 		return true // etykieta dłuższa niż 999 znaków nie jest etykietą odnośnika (różnica 38)
+	case multilineTitleIndent(src):
+		return true // wcięty wiersz tytułu definicji: gomdgo zdejmuje wcięcie jak w akapicie (różnica 43)
 	case titleLineAfterDefinition(src):
 		return true // definicja z błędnym tytułem w następnym wierszu (różnica 13)
 	case at && bytes.IndexByte(src, '[') >= 0:
@@ -196,6 +233,8 @@ func knownDifference(src []byte) bool {
 			// "</ x>", "</x/>" nie są znacznikami zamykającymi, a "</pre>" i trzy inne nie zaczynają bloku HTML
 			// typu 7 (różnica 23)
 			return true
+		case c == '<' && type1OddEnd(src[i+1:]):
+			return true // "<pre/>" i podobne: ani blok HTML typu 1, ani typu 7 (różnica 23)
 		case c == '%' && !(i+2 < len(src) && isHex(src[i+1]) && isHex(src[i+2])):
 			return true // samotny % w adresie zostaje, goldmark koduje go jako %25 (różnica 21)
 		case c == '\t' && afterListMarker(src[:i]):
@@ -232,7 +271,8 @@ func lazyDelimiterRow(src []byte) bool {
 		if len(row) == 0 || bytes.IndexByte(row, '-') < 0 || len(bytes.Trim(row, "-:| \t")) > 0 {
 			continue
 		}
-		for j := i - 1; j >= 0 && len(bytes.TrimSpace(lines[j])) > 0; j-- {
+		// kontener mógł się zacząć przed pustym wierszem ("* A\n\n  A\n--"), więc szukamy we wszystkich wcześniejszych
+		for j := i - 1; j >= 0; j-- {
 			t := bytes.TrimLeft(lines[j], " \t")
 			if len(t) > 0 && (bytes.IndexByte([]byte(">-*+"), t[0]) >= 0 || '0' <= t[0] && t[0] <= '9') {
 				return true
@@ -270,6 +310,9 @@ func oddDomain(src []byte) bool {
 		if s := autolinkStart(src, m[0]); s > 0 && bytes.IndexByte([]byte(" \n*_~("), src[s-1]) < 0 {
 			return true // autolink po znaku innym niż spacja i "*_~(", np. po "<a>" albo po tabulatorze (różnica 35)
 		}
+		if m[1] < len(src) && src[m[0]] != '@' && bytes.IndexByte([]byte(" \t\n\r</?#"), src[m[1]]) < 0 {
+			return true // zaraz po domenie znak inny niż "/", "?", "#", np. "www.a.a=": goldmark kończy przed nim adres (różnica 30)
+		}
 		for _, c := range src[m[1]:] {
 			if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '<' {
 				break
@@ -282,8 +325,23 @@ func oddDomain(src []byte) bool {
 	return false
 }
 
-// nestedEmptyItem mówi, czy wejście ma wiersz z samych znaczników listy (np. "* *", "- 1.") i pusty wiersz.
-// Zewnętrzna pozycja ma treść, więc trwa po pustym wierszu; goldmark ją wtedy kończy.
+// autolinkAfterBracket mówi, czy przed początkiem rozszerzonego autolinku stoi "[" bez pustego wiersza pomiędzy.
+func autolinkAfterBracket(src []byte) bool {
+	for _, m := range autolinkDomain.FindAllIndex(src, -1) {
+		before := src[:m[0]]
+		if b := bytes.LastIndex(before, []byte("\n\n")); b >= 0 {
+			before = before[b:]
+		}
+		if bytes.IndexByte(before, '[') >= 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// nestedEmptyItem mówi, czy wejście ma wiersz z samych znaczników listy (np. "* *", "- 1.") albo wcięty wiersz
+// z samym znacznikiem (np. "  *", zagnieżdżona pusta pozycja) i pusty wiersz. Zewnętrzna pozycja ma treść, więc
+// trwa po pustym wierszu; goldmark ją wtedy kończy (FuzzDifferential, 2026-12-18: "* A\n\n  *\n\n  0").
 func nestedEmptyItem(src []byte) bool {
 	nested, blank := false, false
 	for _, line := range bytes.Split(src, []byte("\n")) {
@@ -294,6 +352,11 @@ func nestedEmptyItem(src []byte) bool {
 		}
 		if f := bytes.Fields(t); len(f) >= 2 && len(bytes.Trim(t, "-*+.)0123456789 \t>")) == 0 {
 			nested = true
+		}
+		if line[0] == ' ' || line[0] == '\t' {
+			if c := t[len(t)-1]; bytes.IndexByte([]byte("-*+.)"), c) >= 0 && len(bytes.Trim(t, "-*+.)0123456789")) == 0 {
+				nested = true
+			}
 		}
 	}
 	return nested && blank
@@ -380,6 +443,24 @@ func titleLineAfterDefinition(src []byte) bool {
 	return false
 }
 
+// multilineTitleIndent mówi, czy po "]:" stoi znak, który może zacząć tytuł, a dalej wiersz zaczęty odstępem albo
+// tabulatorem (tytuł na kilka wierszy z wciętym dalszym ciągiem).
+func multilineTitleIndent(src []byte) bool {
+	k := bytes.Index(src, []byte("]:"))
+	if k < 0 || bytes.IndexAny(src[k:], "\"'(") < 0 {
+		return false
+	}
+	return bytes.Contains(src[k:], []byte("\n ")) || bytes.Contains(src[k:], []byte("\n\t"))
+}
+
+// fenceInList mówi, czy wejście ma płot bloku kodu i wiersz zaczęty znacznikiem listy (przybliżenie: czy blok kodu
+// z płotem może leżeć w pozycji listy).
+func fenceInList(src []byte) bool {
+	return (bytes.Contains(src, []byte("```")) || bytes.Contains(src, []byte("~~~"))) && listMarkerLine.Match(src)
+}
+
+var listMarkerLine = regexp.MustCompile(`(?m)^[ \t>]*(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|$)`)
+
 // definitionInList mówi, czy wiersz zaczynający się znacznikiem listy zawiera "]:".
 func definitionInList(src []byte) bool {
 	for _, line := range bytes.Split(src, []byte("\n")) {
@@ -460,6 +541,20 @@ func notClosingTag(rest []byte) bool {
 		return true
 	}
 	return k < len(rest) && rest[k] == '/'
+}
+
+// type1OddEnd mówi, czy po "<" stoi nazwa pre, script, style albo textarea, a po niej znak, który nie pozwala
+// zacząć bloku HTML typu 1 (inny niż odstęp, tabulator, koniec wiersza i ">"), np. "<pre/>".
+func type1OddEnd(rest []byte) bool {
+	k := 0
+	for k < len(rest) && isAlnum(rest[k]) {
+		k++
+	}
+	switch strings.ToLower(string(rest[:k])) {
+	case "pre", "script", "style", "textarea":
+		return k < len(rest) && bytes.IndexByte([]byte(" \t\r\n>"), rest[k]) < 0
+	}
+	return false
 }
 
 // emailAfterOther mówi, czy przed częścią lokalną adresu e-mail kończącego prefiks stoi znak inny niż odstęp
@@ -554,8 +649,13 @@ func badDefinition(src []byte) bool {
 		if t := bytes.TrimLeft(rest, " \t"); len(t) > 0 && (t[0] == '(' || t[0] == '<' && bytes.Count(t, []byte("<")) > 1) {
 			return true
 		}
-		// adres nie przechodzi do następnego wiersza, więc nawiasy liczymy w samym wierszu i razem z następnym
-		if parenDepth(rest) != 0 || i+1 < len(lines) && parenDepth(append(append([]byte{}, rest...), lines[i+1]...)) != 0 {
+		// adres nie przechodzi do następnego wiersza, więc nawiasy liczymy w samym adresie (tytuł bywa w tym samym
+		// wierszu i ma własne nawiasy: "[0]:0( ')'"), w całym wierszu i razem z następnym
+		dest := bytes.TrimLeft(rest, " \t")
+		if e := bytes.IndexAny(dest, " \t"); e >= 0 {
+			dest = dest[:e]
+		}
+		if parenDepth(dest) != 0 || parenDepth(rest) != 0 || i+1 < len(lines) && parenDepth(append(append([]byte{}, rest...), lines[i+1]...)) != 0 {
 			return true
 		}
 	}
