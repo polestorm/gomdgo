@@ -112,6 +112,19 @@ var escapeAfterBackslashBreak = regexp.MustCompile(`\\[ \t]{2,}\r?\n[\s\S]*\\`)
 // pipeEscapeAtEnd znajduje "\|" na końcu wiersza, także przed końcowymi odstępami (różnica 27).
 var pipeEscapeAtEnd = regexp.MustCompile(`\\\|[ \t]*(?:\r?\n|$)`)
 
+// escapedTrigger mówi, czy po rozwinięciu ucieczek znaków interpunkcji wejście ma więcej "www." albo "://" niż
+// przed nim, np. "www\.a.com" (różnica 49).
+func escapedTrigger(src []byte) bool {
+	if bytes.IndexByte(src, '\\') < 0 {
+		return false
+	}
+	plain := punctEscape.ReplaceAll(src, []byte("$1"))
+	count := func(b []byte) int { return bytes.Count(b, []byte("www.")) + bytes.Count(b, []byte("://")) }
+	return count(plain) > count(src)
+}
+
+var punctEscape = regexp.MustCompile("\\\\([!-/:-@\\[-`{-~])")
+
 // fragmentDigits znajduje rozszerzony autolink, w którego części po "#" stoi kropka, małe litery i znak inny niż
 // mała litera, np. cyfra, kropka albo wielka litera (różnica 30).
 var fragmentDigits = regexp.MustCompile(`(?:www\.|://)[^\s<]*#[^\s<]*\.[a-z]+[^a-z\s<]`)
@@ -157,6 +170,8 @@ func knownDifference(src []byte) bool {
 		return true // "[a][\n]": drugi nawias to tekst, nie etykieta ani "[]" (różnica 46)
 	case taskBreak.Match(src):
 		return true // znacznik zadania i twarde złamanie: u nas <br>, w goldmark spacja (różnica 47)
+	case escapedTrigger(src):
+		return true // znak ucieczki w "www." albo "://": u nas autolink po rozwinięciu ucieczki (różnica 49)
 	case fragmentDigits.Match(src):
 		return true // po "#" w autolinku ".litery" i cyfra albo kropka: goldmark tam kończy adres (różnica 30)
 	case longScheme.Match(src):
@@ -485,7 +500,8 @@ func definitionInList(src []byte) bool {
 			return true
 		}
 	}
-	return false
+	// etykieta definicji na kilka wierszy: "]:" w kolejnym wierszu pozycji ("* [\nA]:0\n0")
+	return listMarkerLine.Match(src) && bytes.Contains(src, []byte("]:"))
 }
 
 // blankLine: wiersz pusty albo z samych odstępów.
