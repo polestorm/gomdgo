@@ -294,9 +294,12 @@ func (p *inlineParser) parse(n *node) {
 		}
 	}
 	flush(len(text))
+	if p.ext&Autolinks != 0 {
+		p.autolinks() // przed wyróżnieniami: adres obejmuje _ i * (ADR 0022)
+	}
 	p.processEmphasis(nil)
 	if p.ext&Autolinks != 0 {
-		p.autolinks()
+		p.emailLinks()
 	}
 }
 

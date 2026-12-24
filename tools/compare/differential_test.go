@@ -109,9 +109,6 @@ var tableNonInterrupt = regexp.MustCompile(`(?m)^[ \t>]*(?:=+|--|[-*+]|[0-9]{1,9
 // escapeAfterBackslashBreak znajduje "\" przed twardym złamaniem ze spacji i dalej kolejny "\" (różnica 42).
 var escapeAfterBackslashBreak = regexp.MustCompile(`\\[ \t]{2,}\r?\n[\s\S]*\\`)
 
-// emphasisInAutolink znajduje rozszerzony autolink, po którego domenie stoi "_" albo "*" (różnica 48).
-var emphasisInAutolink = regexp.MustCompile(`(?:www\.|://)[^\s<]*[_*]`)
-
 // pipeEscapeAtEnd znajduje "\|" na końcu wiersza, także przed końcowymi odstępami (różnica 27).
 var pipeEscapeAtEnd = regexp.MustCompile(`\\\|[ \t]*(?:\r?\n|$)`)
 
@@ -160,8 +157,6 @@ func knownDifference(src []byte) bool {
 		return true // "[a][\n]": drugi nawias to tekst, nie etykieta ani "[]" (różnica 46)
 	case taskBreak.Match(src):
 		return true // znacznik zadania i twarde złamanie: u nas <br>, w goldmark spacja (różnica 47)
-	case emphasisInAutolink.Match(src):
-		return true // "_" albo "*" w ścieżce autolinku: u nas wyróżnienie ucina adres (różnica 48, pytanie 11)
 	case fragmentDigits.Match(src):
 		return true // po "#" w autolinku ".litery" i cyfra albo kropka: goldmark tam kończy adres (różnica 30)
 	case longScheme.Match(src):
@@ -313,6 +308,11 @@ func oddDomain(src []byte) bool {
 		d := src[m[2]:m[3]]
 		if !simpleDomain.Match(d) {
 			return true
+		}
+		for _, label := range bytes.Split(d, []byte(".")) {
+			if len(label) > 63 {
+				return true // segment domeny dłuższy niż 63 znaki: goldmark go odrzuca, GFM nie ogranicza (różnica 22)
+			}
 		}
 		if src[m[0]] != '@' && bytes.IndexByte(d, '.') < 0 {
 			return true // domena bez kropki przed znakiem spoza domeny, np. www.a#.a (różnica 22)

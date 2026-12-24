@@ -187,6 +187,17 @@ func TestAutolinksBeyondSpec(t *testing.T) {
 			a("https://example.com/a&amp;b", "https://example.com/a&amp;b") + " " + a("https://example.com/?a=1&amp;b=2;", "https://example.com/?a=1&amp;b=2;") + "</p>\n"},
 		{"wiersz\nwww.example.com\nhttps://example.com", "<p>wiersz\n" + a("http://www.example.com", "www.example.com") + "\n" +
 			a("https://example.com", "https://example.com") + "</p>\n"},
+		// ograniczniki wyróżnień w ścieżce należą do adresu, bo autolinki rozpoznajemy przed wyróżnieniami
+		// (ADR 0022); końcowe _ i * odcina reguła interpunkcji
+		{"https://github.com/a/b/blob/main/pkg/__init__.py i www.a.com/_x_/y", "<p>" +
+			a("https://github.com/a/b/blob/main/pkg/__init__.py", "https://github.com/a/b/blob/main/pkg/__init__.py") + " i " +
+			a("http://www.a.com/_x_/y", "www.a.com/_x_/y") + "</p>\n"},
+		{"www.a.com/_b_ www.a.com/*b* *www.a.com/x*y*", "<p>" + a("http://www.a.com/_b", "www.a.com/_b") + "_ " +
+			a("http://www.a.com/*b", "www.a.com/*b") + "* <em>" + a("http://www.a.com/x*y", "www.a.com/x*y") + "</em></p>\n"},
+		{"_www.a.com_ __www.a.com__ _a www.a.com/b_ c_", "<p><em>" + a("http://www.a.com", "www.a.com") + "</em> <strong>" +
+			a("http://www.a.com", "www.a.com") + "</strong> <em>a " + a("http://www.a.com/b", "www.a.com/b") + "</em> c_</p>\n"},
+		// adresy e-mail nadal po wyróżnieniach: końcowe _ wyklucza adres (GFM), a para __…__ wokół adresu go nie psuje
+		{"x __a@b.com__ y a.b-c_d@a.b_", "<p>x <strong>" + a("mailto:a@b.com", "a@b.com") + "</strong> y a.b-c_d@a.b_</p>\n"},
 	})
 }
 
@@ -306,6 +317,9 @@ var pathologicalGFM = []struct {
 	{"long local part", func(n int) string { return strings.Repeat("a", n) + "@" + strings.Repeat("b", n) + "@c" }},
 	{"many text nodes to merge", func(n int) string { return strings.Repeat("a\\*b_c&amp;", n) + "@d.e" }},
 	{"links around autolinks", func(n int) string { return strings.Repeat("[www.a.b](c) ", n) }},
+	{"delimiters in urls", func(n int) string { return strings.Repeat("www.a.b/_c_*d* _", n) }},
+	{"urls between delimiters", func(n int) string { return strings.Repeat("_www.a.b_ *", n) }},
+	{"urls without spaces", func(n int) string { return strings.Repeat("_www.a.b_", n) }},
 	{"filtered tags", func(n int) string { return strings.Repeat("<script><title", n) }},
 	{"reference openers", func(n int) string { return strings.Repeat("[[", n) }},
 	{"unclosed references", func(n int) string { return strings.Repeat("[[a ", n) + strings.Repeat("[[a]", n) }},

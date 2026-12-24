@@ -2,6 +2,7 @@ package markdown
 
 import (
 	"bytes"
+	"sort"
 	"strings"
 )
 
@@ -212,10 +213,191 @@ func writeTagFiltered(out *bytes.Buffer, s []byte) {
 	out.Write(s[start:])
 }
 
-// Rozszerzone autolinki (GFM 6.9) są rozpoznawane po zakończeniu parsowania treści w wierszu, w węzłach
-// zwykłego tekstu poza odnośnikami. Sąsiednie węzły tekstu są najpierw łączone, bo adres może zawierać
-// znaki, które parser zapisał osobno (np. podkreślenie, które nie zostało wyróżnieniem).
+// Rozszerzone autolinki www. i schemat:// (GFM 6.9) rozpoznajemy po zakończeniu przeglądu treści w wierszu, ale
+// przed łączeniem ograniczników wyróżnień w pary (ADR 0022); adresy e-mail dopiero po wyróżnieniach (emailLinks),
+// bo tak każe przykład specyfikacji a.b-c_d@a.b_ (końcowe _ wyklucza adres, choć mogłoby zamknąć wyróżnienie). Adres obejmuje wtedy wszystkie znaki do spacji albo <, także _ i *,
+// które inaczej stałyby się wyróżnieniem i ucięły adres (…/pkg/__init__.py). W tej chwili odnośniki i obrazy
+// w nawiasach są już gotowe, a serie ograniczników to jeszcze zwykłe węzły tekstu na stosie, więc szukamy
+// w ciągach sąsiednich węzłów tekstu na najwyższym poziomie. Treść odnośników i obrazów zostaje bez zmian.
+// Seria ograniczników, która trafiła do adresu, schodzi ze stosu.
 func (p *inlineParser) autolinks() {
+	var delims map[*node]*delim // węzeł tekstu serii → jej wpis na stosie; budowany przy pierwszym adresie
+	delimsOf := func() map[*node]*delim {
+		if delims == nil {
+			delims = map[*node]*delim{}
+			for d := p.delimTop; d != nil; d = d.prev {
+				delims[d.node] = d
+			}
+		}
+		return delims
+	}
+	for n := p.parent.first; n != nil; {
+		if n.kind != kindText {
+			n = n.next
+			continue
+		}
+		last := n
+		for last.next != nil && last.next.kind == kindText {
+			last = last.next
+		}
+		next := last.next
+		if hasAutolinkTrigger(n, last) {
+			p.linkifyRun(n, last, delimsOf)
+		}
+		n = next
+	}
+}
+
+// hasAutolinkTrigger mówi, czy w tekście węzłów od first do last stoi "www." albo "://", także na granicy węzłów
+// (np. po znaku ucieczki: http\\://). Bez kopiowania tekstu: większość akapitów nie ma adresu. Prosta pętla po
+// bajtach jest tu szybsza niż bytes.Contains, bo węzły tekstu są zwykle krótkie (pomiar 2026-12-24).
+func hasAutolinkTrigger(first, last *node) bool {
+	var b1, b2, b3 byte // trzy ostatnie bajty, b3 najnowszy
+	for m := first; ; m = m.next {
+		for _, c := range m.literal {
+			if c == '.' && b1 == 'w' && b2 == 'w' && b3 == 'w' || c == '/' && b2 == ':' && b3 == '/' {
+				return true
+			}
+			b1, b2, b3 = b2, b3, c
+		}
+		if m == last {
+			return false
+		}
+	}
+}
+
+// autolinkMatch to rozpoznany autolink: text[a:b] w tekście ciągu węzłów i cel odnośnika.
+type autolinkMatch struct {
+	a, b int
+	dest string
+}
+
+// linkifyRun zamienia adresy w ciągu węzłów tekstu od first do last na odnośniki. Węzły w całości poza adresami
+// zostają (to ważne dla serii ograniczników, które wskazuje stos); węzły w całości w adresie znikają, a te
+// częściowo w adresie są dzielone. Serii ograniczników nigdy nie dzielimy: adres, który by ją przeciął, pomijamy.
+func (p *inlineParser) linkifyRun(first, last *node, delimsOf func() map[*node]*delim) {
+	delims := delimsOf()
+	var nodes []*node
+	var offs []int // offs[k]: początek nodes[k] w text
+	size := 0
+	for m := first; ; m = m.next {
+		nodes, offs = append(nodes, m), append(offs, size)
+		size += len(m.literal)
+		if m == last {
+			break
+		}
+	}
+	text := make([]byte, 0, size)
+	for _, m := range nodes {
+		text = append(text, m.literal...)
+	}
+	offs = append(offs, size)
+
+	// cuts mówi, czy adres text[a:b] przecina serię ograniczników. Przeciąć można tylko węzeł na jednym z dwóch
+	// końców adresu, więc sprawdzamy te dwa (wyszukiwanie binarne: czas liniowy przy wielu adresach).
+	cuts := func(a, b int) bool {
+		at := func(pos int) int { return sort.Search(len(nodes), func(k int) bool { return offs[k+1] > pos }) }
+		ka, kb := at(a), at(b-1)
+		return delims[nodes[ka]] != nil && offs[ka] < a || delims[nodes[kb]] != nil && b < offs[kb+1]
+	}
+	var matches []autolinkMatch
+	limit := 0 // koniec poprzedniego adresu
+	for j := 0; j < len(text); j++ {
+		a, b, dest := 0, -1, ""
+		switch text[j] {
+		case 'w':
+			if bytes.HasPrefix(text[j:], []byte("www.")) && autolinkBoundary(text, j, first.prev) {
+				// poprawna domena to tekst po „www.” (GFM: „www. followed by a valid domain”), więc www.example
+				// nie jest odnośnikiem, a www.example.com jest
+				if a, b = j, urlEnd(text, j, j+4); b > 0 {
+					dest = "http://" + string(text[a:b])
+				}
+			}
+		case ':':
+			if !bytes.HasPrefix(text[j:], []byte("://")) {
+				continue
+			}
+			for _, scheme := range autolinkSchemes {
+				if s := j - len(scheme); s >= limit && string(text[s:j]) == scheme && autolinkBoundary(text, s, first.prev) {
+					if a, b = s, urlEnd(text, s, j+3); b > 0 {
+						dest = string(text[a:b])
+					}
+					break
+				}
+			}
+		default:
+			continue
+		}
+		if b <= a || cuts(a, b) {
+			continue
+		}
+		matches = append(matches, autolinkMatch{a, b, dest})
+		limit, j = b, b-1
+	}
+	if len(matches) == 0 {
+		return
+	}
+
+	// Nowy ciąg węzłów: kawałki tekstu poza adresami i odnośniki.
+	var out []*node
+	mi := 0
+	for k, m := range nodes {
+		s, e := offs[k], offs[k+1]
+		for pos := s; pos < e; {
+			if mi < len(matches) && matches[mi].a <= pos {
+				am := matches[mi]
+				if pos == am.a {
+					link := &node{kind: kindLink, pos: m.pos + am.a - s, info: am.dest}
+					link.appendChild(&node{kind: kindText, pos: link.pos, literal: text[am.a:am.b]})
+					out = append(out, link)
+				}
+				pos = min(e, am.b)
+				if pos == am.b {
+					mi++
+				}
+				continue
+			}
+			end := e
+			if mi < len(matches) && matches[mi].a < e {
+				end = matches[mi].a
+			}
+			if pos == s && end == e {
+				out = append(out, m) // węzeł w całości poza adresami zostaje ten sam
+			} else {
+				out = append(out, &node{kind: kindText, pos: m.pos + pos - s, literal: text[pos:end]})
+			}
+			pos = end
+		}
+	}
+	kept := map[*node]bool{}
+	for _, m := range out {
+		kept[m] = true
+	}
+	parent, anchor := first.parent, first.prev
+	for _, m := range nodes {
+		if d := delims[m]; d != nil && !kept[m] {
+			p.removeDelim(d) // seria w całości w adresie
+			delete(delims, m)
+		}
+		m.unlink()
+	}
+	for _, m := range out {
+		if anchor == nil {
+			parent.prependChild(m)
+		} else {
+			anchor.insertAfter(m)
+		}
+		anchor = m
+	}
+}
+
+// autolinkSchemes: schematy rozszerzonego autolinku z „://” (GFM 6.9).
+var autolinkSchemes = [...]string{"https", "http", "ftp"}
+
+// emailLinks łączy sąsiednie węzły tekstu w całym drzewie treści w wierszu (poza odnośnikami i obrazami)
+// i zamienia w nich adresy e-mail na odnośniki. Działa po rozpoznaniu wyróżnień, gdy zostają już tylko kawałki
+// tekstu, np. niesparowane ograniczniki.
+func (p *inlineParser) emailLinks() {
 	root := p.parent
 	n := root.first
 	if n == nil {
@@ -224,8 +406,8 @@ func (p *inlineParser) autolinks() {
 	for {
 		if n.kind == kindText {
 			mergeTextRun(n)
-			if bytes.IndexByte(n.literal, '.') >= 0 { // każdy rozszerzony autolink zawiera kropkę
-				n = linkify(n)
+			if bytes.IndexByte(n.literal, '@') >= 0 {
+				n = linkifyEmail(n)
 			}
 		}
 		if n.first != nil && n.kind != kindLink && n.kind != kindImage {
@@ -239,6 +421,38 @@ func (p *inlineParser) autolinks() {
 		}
 		n = n.next
 	}
+}
+
+// linkifyEmail zamienia adresy e-mail w węźle tekstu na odnośniki, dzieląc węzeł; zwraca ostatni z powstałych
+// węzłów. Pozycje nowych węzłów są liczone od początku węzła tekstu; po połączeniu węzłów albo po znaku ucieczki
+// są przybliżone w obrębie wiersza.
+func linkifyEmail(n *node) *node {
+	text, base := n.literal, n.pos
+	cur, last := n, 0 // cur to węzeł z tekstem text[last:]
+	for j := 0; j < len(text); j++ {
+		if text[j] != '@' {
+			continue
+		}
+		a, b := emailAt(text, j, last)
+		if b <= a {
+			continue
+		}
+		link := &node{kind: kindLink, pos: base + a, info: "mailto:" + string(text[a:b])}
+		link.appendChild(&node{kind: kindText, pos: base + a, literal: text[a:b]})
+		cur.insertAfter(link)
+		if a > last {
+			cur.literal = text[last:a]
+		} else {
+			cur.unlink()
+		}
+		if b == len(text) {
+			return link
+		}
+		cur = &node{kind: kindText, pos: base + b, literal: text[b:]}
+		link.insertAfter(cur)
+		last, j = b, b-1
+	}
+	return cur
 }
 
 // mergeTextRun łączy węzeł tekstu z następującymi bezpośrednio po nim węzłami tekstu.
@@ -259,78 +473,15 @@ func mergeTextRun(n *node) {
 	n.literal = buf
 }
 
-// linkify zamienia adresy w węźle tekstu na odnośniki, dzieląc węzeł; zwraca ostatni z powstałych węzłów.
-// Pozycje nowych węzłów są liczone od początku węzła tekstu; po połączeniu węzłów albo po znaku ucieczki
-// są przybliżone w obrębie wiersza.
-func linkify(n *node) *node {
-	text, base := n.literal, n.pos
-	cur, last := n, 0 // cur to węzeł z tekstem text[last:]
-	for j := 0; j < len(text); j++ {
-		a, b, dest := 0, -1, ""
-		switch text[j] {
-		case 'w':
-			if bytes.HasPrefix(text[j:], []byte("www.")) && autolinkBoundary(text, j, n) {
-				// poprawna domena to tekst po „www.” (GFM: „www. followed by a valid domain”), więc www.example
-				// nie jest odnośnikiem, a www.example.com jest
-				if a, b = j, urlEnd(text, j, j+4); b > 0 {
-					dest = "http://" + string(text[a:b])
-				}
-			}
-		case ':':
-			if !bytes.HasPrefix(text[j:], []byte("://")) {
-				continue
-			}
-			for _, scheme := range []string{"https", "http", "ftp"} {
-				if s := j - len(scheme); s >= last && string(text[s:j]) == scheme && autolinkBoundary(text, s, n) {
-					if a, b = s, urlEnd(text, s, j+3); b > 0 {
-						dest = string(text[a:b])
-					}
-					break
-				}
-			}
-		case '@':
-			if a, b = emailAt(text, j, last); b > 0 {
-				dest = "mailto:" + string(text[a:b])
-			}
-		default:
-			continue
-		}
-		if b <= a {
-			continue
-		}
-		link := &node{kind: kindLink, pos: base + a, info: dest}
-		link.appendChild(&node{kind: kindText, pos: base + a, literal: text[a:b]})
-		cur.insertAfter(link)
-		if a > last {
-			cur.literal = text[last:a]
-		} else {
-			cur.unlink()
-		}
-		if b == len(text) {
-			return link
-		}
-		cur = &node{kind: kindText, pos: base + b, literal: text[b:]}
-		link.insertAfter(cur)
-		last, j = b, b-1
-	}
-	return cur
-}
-
 // autolinkBoundary: autolink może zacząć się na początku wiersza, po białym znaku albo po jednym ze znaków
-// * _ ~ (. Na początku węzła tekstu rozstrzyga to, co go poprzedza w drzewie.
-func autolinkBoundary(text []byte, j int, n *node) bool {
+// * _ ~ (. Na początku ciągu węzłów tekstu rozstrzyga węzeł przed nim (prev): brak węzła albo koniec wiersza.
+// Ograniczniki wyróżnień są w tej chwili jeszcze zwykłym tekstem ciągu, więc sprawdza je pierwszy warunek.
+func autolinkBoundary(text []byte, j int, prev *node) bool {
 	if j > 0 {
 		c := text[j-1]
 		return c == ' ' || c == '\t' || c == '\n' || c == '*' || c == '_' || c == '~' || c == '('
 	}
-	if n.prev == nil {
-		return true
-	}
-	switch n.prev.kind {
-	case kindSoftBreak, kindHardBreak, kindEmph, kindStrong, kindStrike:
-		return true
-	}
-	return false
+	return prev == nil || prev.kind == kindSoftBreak || prev.kind == kindHardBreak
 }
 
 func isDomainByte(c byte) bool {
@@ -356,7 +507,11 @@ func urlEnd(text []byte, start, domain int) int {
 	for d < len(text) && isDomainByte(text[d]) {
 		d++
 	}
-	if !validDomain(text[domain:d]) {
+	// Domenę sprawdzamy ostatecznie po odcięciu końcowej interpunkcji: w _www.a.com_ końcowe _ nie należy ani do
+	// adresu, ani do domeny (ADR 0022: ograniczniki są tu jeszcze zwykłym tekstem). Wcześniej odrzucamy domenę,
+	// która nie byłaby poprawna nawet bez końcowych kropek i podkreśleń, żeby nie przeglądać ścieżki na próżno
+	// (czas liniowy: "(www._" powtórzone).
+	if !validDomain(bytes.TrimRight(text[domain:d], "._")) {
 		return -1
 	}
 	e := d
@@ -398,7 +553,7 @@ trim:
 			break trim
 		}
 	}
-	if e < d && !validDomain(text[domain:e]) {
+	if !validDomain(text[domain:min(d, e)]) {
 		return -1
 	}
 	return e

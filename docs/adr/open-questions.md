@@ -12,15 +12,8 @@ Numery są stałe; pytania rozstrzygnięte znikają z listy, a decyzja jest w AD
 - pytanie 8 (wybory robocze wykonawcy) → rozstrzygnięte 2026-11-22: właściciel potwierdził wszystkie bez zmian;
   zapis w `0006-safe-output.md`, `0007-extensions.md`, `0009-extension-points.md`, `0011-alerts-and-footnotes.md`;
 - pytanie 9 (rozmiar wyniku dla tabel) → rozstrzygnięte, `0008-compat-and-table-limit.md`;
-- pytanie 10 (zgodność z plikami wzorcowymi odbiorcy przy rozszerzeniach) → rozstrzygnięte, tamże.
+- pytanie 10 (zgodność z plikami wzorcowymi odbiorcy przy rozszerzeniach) → rozstrzygnięte, tamże;
+- pytanie 11 (ograniczniki wyróżnienia w rozszerzonym autolinku) → rozstrzygnięte 2026-12-24,
+  `0022-autolinks-before-emphasis.md`.
 
-## Pytanie 11: ograniczniki wyróżnienia w rozszerzonym autolinku (2026-12-24)
-
-`gomdgo` rozpoznaje rozszerzone autolinki po przetworzeniu wyróżnień, w węzłach tekstu (`gfm.go`, `autolinks`).
-Para `_…_` albo `*…*` w ścieżce adresu staje się więc wyróżnieniem i ucina adres: `www.a.a/_b_` daje odnośnik
-`www.a.a/` i `<em>b</em>`. Tekst GFM 0.29 („After a valid domain, zero or more non-space non-`<` characters may
-follow”, potem odcięcie końcowej interpunkcji) wskazuje na odnośnik `www.a.a/_b` i znak `_`, tak jak robi
-`goldmark`. Specyfikacja nie ma przykładu takiego przypadku. Zmiana oznacza rozpoznawanie autolinku w trakcie
-parsowania treści w wierszu, przed stosem ograniczników, czyli zmianę architektury tej części i nowy przebieg
-K5. Do decyzji właściciela: zmienić teraz, zmienić przy najbliższej większej paczce czy zostawić z opisem.
-Do czasu decyzji różnica jest wierszem 48 `docs/differences.md`.
+Nie ma pytań otwartych (stan 2026-12-24).

@@ -7,7 +7,7 @@ signing tags (2026-11-26) and are not signed again, because released tags are ne
 
 ## Unreleased
 
-Fixes from a code review of 2026-12-24. The library code changed, so the next release waits for 24 core-hours
+Fixes from a code review of 2026-12-24 and a fix to extended autolinks. The library code changed, so the next release waits for 24 core-hours
 of fuzzing on it (criterion K5).
 
 ### Fixed
@@ -22,6 +22,12 @@ of fuzzing on it (criterion K5).
 - A tab, line feed or carriage return inside a link scheme is skipped when the scheme is checked, as browsers
   skip it: `<java\tscript:…>` is refused like `javascript:`. Before, it was kept as a relative address and was
   safe only because the tab is written as `%09`.
+
+- Extended autolinks (`www.`, `https://`, `http://`, `ftp://`) are recognised before emphasis, so `_` and `*` in
+  the path belong to the address, as the GFM specification says: `https://github.com/a/b/blob/main/pkg/__init__.py`
+  is one link instead of a link to `…/pkg/` and a bold `init` (`docs/adr/0022-autolinks-before-emphasis.md`).
+  Trailing `_` and `*` are still not part of the address, so `_www.example.com_` stays an emphasised link. Email
+  addresses are recognised after emphasis as before.
 
 ### Changed
 
