@@ -325,8 +325,8 @@ func oddDomain(src []byte) bool {
 			return true
 		}
 		for _, label := range bytes.Split(d, []byte(".")) {
-			if len(label) > 63 {
-				return true // segment domeny dłuższy niż 63 znaki: goldmark go odrzuca, GFM nie ogranicza (różnica 22)
+			if len(label) > 256 {
+				return true // segment domeny dłuższy niż 256 znaków: goldmark go odrzuca, GFM nie ogranicza (różnica 22)
 			}
 		}
 		if src[m[0]] != '@' && bytes.IndexByte(d, '.') < 0 {
