@@ -28,8 +28,6 @@ of fuzzing on it (criterion K5).
   is one link instead of a link to `…/pkg/` and a bold `init` (`docs/adr/0022-autolinks-before-emphasis.md`).
   Trailing `_` and `*` are still not part of the address, so `_www.example.com_` stays an emphasised link. Email
   addresses are recognised after emphasis as before.
-- An email domain needs non-empty segments, as GFM says ("separated by periods"): `a@.b.c` and `a@foo..com` are
-  no longer links, and in `a@b.c..d` only `a@b.c` is.
 
 ### Changed
 

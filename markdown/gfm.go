@@ -568,28 +568,22 @@ func emailAt(text []byte, at, limit int) (a, b int) {
 	if a == at {
 		return 0, -1
 	}
-	// Domena: niepuste segmenty z liter, cyfr, „-” i „_”, rozdzielone kropkami (GFM: „One or more characters
-	// which are alphanumeric, or - or _, separated by periods”), co najmniej jedna kropka. Kropka, po której nie
-	// ma segmentu, kończy adres: a@b.c. i a@b.c..d dają a@b.c, a a@.b.c i a@foo..com nie są adresami.
-	segment := func(c byte) bool { return isLetter(c) || isDigit(c) || c == '-' || c == '_' }
+	// Domena według GFM 0.29 (lista reguł przy „extended email autolink”): litery, cyfry, „.”, „-” i „_”, co
+	// najmniej jedna kropka, ostatni znak nie „-” ani „_”, końcowa kropka poza adresem. Tekst nie wymaga
+	// niepustych segmentów, więc a@foo..com jest adresem (goldmark go nie linkuje: wiersz 22 differences.md).
 	b = at + 1
 	dots := 0
-	for {
-		s := b
-		for b < len(text) && segment(text[b]) {
-			b++
-		}
-		if b == s {
-			return 0, -1 // pusty pierwszy segment
-		}
-		if b+1 < len(text) && text[b] == '.' && segment(text[b+1]) {
-			b++
+	for b < len(text) && isDomainByte(text[b]) {
+		if text[b] == '.' {
 			dots++
-			continue
 		}
-		break
+		b++
 	}
-	if dots == 0 || text[b-1] == '-' || text[b-1] == '_' {
+	for b > at+1 && text[b-1] == '.' {
+		b--
+		dots--
+	}
+	if b == at+1 || dots == 0 || text[b-1] == '-' || text[b-1] == '_' {
 		return 0, -1
 	}
 	return a, b

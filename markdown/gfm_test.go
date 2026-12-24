@@ -198,10 +198,10 @@ func TestAutolinksBeyondSpec(t *testing.T) {
 			a("http://www.a.com", "www.a.com") + "</strong> <em>a " + a("http://www.a.com/b", "www.a.com/b") + "</em> c_</p>\n"},
 		// adresy e-mail nadal po wyróżnieniach: końcowe _ wyklucza adres (GFM), a para __…__ wokół adresu go nie psuje
 		{"x __a@b.com__ y a.b-c_d@a.b_", "<p>x <strong>" + a("mailto:a@b.com", "a@b.com") + "</strong> y a.b-c_d@a.b_</p>\n"},
-		// segmenty domeny adresu e-mail są niepuste (GFM); kropka bez segmentu po niej kończy adres
-		// (przegląd PGX, 2026-12-24)
-		{"a@.b.c a@foo..com a@b.c..d a@foo_bar.com", "<p>a@.b.c a@foo..com " + a("mailto:a@b.c", "a@b.c") + "..d " +
-			a("mailto:a@foo_bar.com", "a@foo_bar.com") + "</p>\n"},
+		// domena adresu e-mail według dosłownego tekstu GFM: kropki w dowolnym miejscu, co najmniej jedna
+		// (goldmark odrzuca puste segmenty: wiersz 22 differences.md)
+		{"a@.b.c a@foo..com a@b.c..d a@foo_bar.com", "<p>" + a("mailto:a@.b.c", "a@.b.c") + " " + a("mailto:a@foo..com", "a@foo..com") + " " +
+			a("mailto:a@b.c..d", "a@b.c..d") + " " + a("mailto:a@foo_bar.com", "a@foo_bar.com") + "</p>\n"},
 	})
 }
 

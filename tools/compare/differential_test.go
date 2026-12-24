@@ -112,6 +112,9 @@ var escapeAfterBackslashBreak = regexp.MustCompile(`\\[ \t]{2,}\r?\n[\s\S]*\\`)
 // pipeEscapeAtEnd znajduje "\|" na końcu wiersza, także przed końcowymi odstępami (różnica 27).
 var pipeEscapeAtEnd = regexp.MustCompile(`\\\|[ \t]*(?:\r?\n|$)`)
 
+// longLocalPart: ponad 64 znaki części lokalnej adresu e-mail przed "@" (różnica 50).
+var longLocalPart = regexp.MustCompile(`[A-Za-z0-9._+-]{65}@`)
+
 // escapedTrigger mówi, czy po rozwinięciu ucieczek znaków interpunkcji wejście ma więcej "www." albo "://" niż
 // przed nim, np. "www\.a.com" (różnica 49).
 func escapedTrigger(src []byte) bool {
@@ -136,7 +139,7 @@ var longScheme = regexp.MustCompile(`<[A-Za-z][-A-Za-z0-9+.]{32,}:`)
 var blankRefLabel = regexp.MustCompile(`\]\[[ \t]*\r?\n[ \t\r\n]*\]`)
 
 // taskBreak znajduje znacznik zadania, po którym do końca wiersza są same odstępy albo "\\" (różnica 47).
-var taskBreak = regexp.MustCompile(`\[[ xX]\](?:[ \t]{2,}|[ \t]*\\)\r?\n`)
+var taskBreak = regexp.MustCompile(`\[[ \txX]\](?:[ \t]{2,}|[ \t]*\\)\r?\n`)
 
 // quoteDelimiter znajduje wiersz cytatu, w którym zaraz po ">" stoi ogranicznik "*", "_" albo "~" (różnica 40).
 var quoteDelimiter = regexp.MustCompile(`(?m)^ {0,3}(?:> ?)*>[*_~]`)
@@ -170,6 +173,8 @@ func knownDifference(src []byte) bool {
 		return true // "[a][\n]": drugi nawias to tekst, nie etykieta ani "[]" (różnica 46)
 	case taskBreak.Match(src):
 		return true // znacznik zadania i twarde złamanie: u nas <br>, w goldmark spacja (różnica 47)
+	case longLocalPart.Match(src):
+		return true // część adresu e-mail przed "@" dłuższa niż 64 znaki: goldmark nie linkuje (różnica 50)
 	case escapedTrigger(src):
 		return true // znak ucieczki w "www." albo "://": u nas autolink po rozwinięciu ucieczki (różnica 49)
 	case fragmentDigits.Match(src):
@@ -324,10 +329,10 @@ func oddDomain(src []byte) bool {
 		if !simpleDomain.Match(d) {
 			return true
 		}
-		for _, label := range bytes.Split(d, []byte(".")) {
-			if len(label) > 256 {
-				return true // segment domeny dłuższy niż 256 znaków: goldmark go odrzuca, GFM nie ogranicza (różnica 22)
-			}
+		if len(d) > 256 {
+			// domena dłuższa niż 256 znaków: goldmark odrzuca adres albo ucina ostatni segment, GFM nie ogranicza
+			// długości (różnica 22)
+			return true
 		}
 		if src[m[0]] != '@' && bytes.IndexByte(d, '.') < 0 {
 			return true // domena bez kropki przed znakiem spoza domeny, np. www.a#.a (różnica 22)
