@@ -116,11 +116,40 @@ func main() {
 	fmt.Fprintf(&b, "| Kryterium | Wynik |\n|---|---|\n")
 	fmt.Fprintf(&b, "| K1, przykłady CommonMark 0.31.2 | %s |\n", specCounts["TestSpecCommonMark"])
 	fmt.Fprintf(&b, "| K2, przykłady rozszerzeń GFM 0.29 | %s |\n", specCounts["TestSpecGFM"])
-	covered := 0
+	// Wynik wymagania to najgorszy wynik jego dowodów, niezależnie od kolejności: nie przeszedł > nie
+	// znaleziono testu > pominięty > przeszedł. Pokryte jest wymaganie, które ma choć jeden znaleziony dowód.
+	statuses := map[string]string{}
+	covered, bad := 0, 0
 	for _, r := range reqs {
-		if len(evidence[r.id]) > 0 {
+		rank, status, found := 0, "przeszedł", false
+		if len(evidence[r.id]) == 0 {
+			rank, status = 2, "**brak testu**"
+		}
+		for _, e := range evidence[r.id] {
+			res, isTest := results[e]
+			k, s := 0, ""
+			switch {
+			case isTest && res == "fail":
+				k, s = 3, "**nie przeszedł: "+e+"**"
+			case isTest && res == "skip":
+				k, s = 1, "**pominięty: "+e+"**"
+			case !isTest && !strings.Contains(e, "/"):
+				k, s = 2, "**nie znaleziono testu "+e+"**"
+			}
+			if isTest || strings.Contains(e, "/") {
+				found = true
+			}
+			if k > rank {
+				rank, status = k, s
+			}
+		}
+		if found {
 			covered++
 		}
+		if rank > 0 {
+			bad++
+		}
+		statuses[r.id] = status
 	}
 	fmt.Fprintf(&b, "| K4, wymagania z testem | %d z %d |\n\n", covered, len(reqs))
 	fmt.Fprintf(&b, "Kryteria K3 i K7 mierzy `tools/compare` (osobny moduł), K5 fuzzing; ich wyniki są w `docs/testing.md`.\n\n")
@@ -132,20 +161,11 @@ func main() {
 			fmt.Fprintf(&b, "## %s\n\n| Wymaganie | Treść | Dowód | Wynik |\n|---|---|---|---|\n", file)
 		}
 		var names []string
-		status := "przeszedł"
-		if len(evidence[r.id]) == 0 {
-			status = "**brak testu**"
-		}
 		for _, e := range evidence[r.id] {
 			names = append(names, "`"+e+"`")
-			if res, isTest := results[e]; isTest && res != "pass" {
-				status = "**nie przeszedł: " + e + "**"
-			} else if !isTest && !strings.Contains(e, "/") {
-				status = "**nie znaleziono testu " + e + "**"
-			}
 		}
-		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", r.id, r.text, strings.Join(names, ", "), status)
-		if file != "" && r == lastOf(reqs, file) {
+		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", r.id, cell(r.text), strings.Join(names, ", "), statuses[r.id])
+		if r == lastOf(reqs, file) {
 			b.WriteString("\n")
 		}
 	}
@@ -157,9 +177,22 @@ func main() {
 		fatal(err)
 	}
 	fmt.Printf("%d requirements, %d with evidence, %d tests, %d failed; written to %s\n", len(reqs), covered, len(results), failed, *out)
-	if failed > 0 || covered < len(reqs) {
+	if failed > 0 || covered < len(reqs) || bad > 0 {
 		os.Exit(1)
 	}
+}
+
+// cell zabezpiecza tekst komórki tabeli Markdown: kreska bez ukośnika przed nią rozdzieliłaby komórki, także
+// w kodzie w wierszu.
+func cell(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '|' && (i == 0 || s[i-1] != '\\') {
+			b.WriteByte('\\')
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 func lastOf(reqs []requirement, file string) requirement {
@@ -201,11 +234,26 @@ func runTests() (results map[string]string, specCounts map[string]string, failed
 	cmd.Stderr = os.Stderr
 	_ = cmd.Run() // niezerowy kod wyjścia oznacza nieudane testy; widać je w zdarzeniach
 	results, specCounts = map[string]string{}, map[string]string{}
+	// Pakiet, który nie przeszedł, choć żaden jego test nie zawiódł (np. nie kompiluje się), też jest porażką;
+	// jego testy nie dają wtedy żadnych zdarzeń.
+	pkgFailed, testFailed := map[string]bool{}, map[string]bool{}
 	sc := bufio.NewScanner(&stdout)
 	sc.Buffer(make([]byte, 0, 1<<20), 1<<26)
 	for sc.Scan() {
 		var e event
-		if json.Unmarshal(sc.Bytes(), &e) != nil || e.Test == "" || strings.Contains(e.Test, "/") {
+		if json.Unmarshal(sc.Bytes(), &e) != nil {
+			continue
+		}
+		if e.Test == "" {
+			if e.Action == "fail" {
+				pkgFailed[e.Package] = true
+			}
+			continue
+		}
+		if e.Action == "fail" {
+			testFailed[e.Package] = true
+		}
+		if strings.Contains(e.Test, "/") {
 			continue
 		}
 		switch e.Action {
@@ -218,6 +266,15 @@ func runTests() (results map[string]string, specCounts map[string]string, failed
 			if m := passed.FindStringSubmatch(e.Output); m != nil {
 				specCounts[e.Test] = m[1] + " z " + m[2]
 			}
+		}
+	}
+	if err := sc.Err(); err != nil {
+		fatal(err)
+	}
+	for pkg := range pkgFailed {
+		if !testFailed[pkg] {
+			fmt.Fprintf(os.Stderr, "evidence: package %s failed outside its tests (build error?)\n", pkg)
+			failed++
 		}
 	}
 	if len(results) == 0 {
@@ -243,7 +300,11 @@ func git(args ...string) string {
 }
 
 func dirty() string {
-	if git("status", "--porcelain") != "" {
+	out, err := exec.Command("git", "status", "--porcelain").Output()
+	switch {
+	case err != nil:
+		return " (stan drzewa roboczego nieznany)"
+	case len(bytes.TrimSpace(out)) > 0:
 		return " ze zmianami w drzewie roboczym"
 	}
 	return ""

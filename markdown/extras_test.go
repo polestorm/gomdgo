@@ -64,6 +64,11 @@ func TestFootnotes(t *testing.T) {
 		// przypis w przypisie dostaje numer przy zapisie treści pierwszego
 		{"a[^1]\n\n[^2]: dwa\n[^1]: jeden[^2]", "<p>a" + ref(1) + "</p>\n" +
 			section("<li id=\"fn:1\">\n<p>jeden"+ref(2)+" "+back(1)+"</p>\n</li>\n", "<li id=\"fn:2\">\n<p>dwa "+back(2)+"</p>\n</li>\n")},
+		// odwołanie z treści przypisu zapisanego później też dostaje odnośnik powrotny (przegląd 2026-12-24)
+		{"a[^x] b[^y]\n\n[^y]: see [^x]\n\n[^x]: X", "<p>a" + ref(1) + " b" + ref(2) + "</p>\n" +
+			section("<li id=\"fn:1\">\n<p>X "+back(1)+" "+back(1, 2)+"</p>\n</li>\n", "<li id=\"fn:2\">\n<p>see "+ref(1, 2)+" "+back(2)+"</p>\n</li>\n")},
+		{"a[^x] b[^y]\n\n[^y]: see [^x]\n\n[^x]:\n    - X", "<p>a" + ref(1) + " b" + ref(2) + "</p>\n" +
+			section("<li id=\"fn:1\">\n<ul>\n<li>X</li>\n</ul>\n"+back(1)+" "+back(1, 2)+"\n</li>\n", "<li id=\"fn:2\">\n<p>see "+ref(1, 2)+" "+back(2)+"</p>\n</li>\n")},
 		{"a[^1]\n\n[^1]: sam do siebie[^1]", "<p>a" + ref(1) + "</p>\n" + section("<li id=\"fn:1\">\n<p>sam do siebie"+ref(1, 2)+" "+back(1)+" "+back(1, 2)+"</p>\n</li>\n")},
 		{"a[^brak] [^] [^a b] [^1]\n\n[^nieużywany]: x", "<p>a[^brak] [^] [^a b] [^1]</p>\n"},
 		{"akapit\n[^1]: przerywa akapit\n\nb[^1]", "<p>akapit</p>\n<p>b" + ref(1) + "</p>\n" + section("<li id=\"fn:1\">\n<p>przerywa akapit "+back(1)+"</p>\n</li>\n")},

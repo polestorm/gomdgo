@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"github.com/polestorm/gomdgo/internal/htmlnorm"
@@ -62,6 +63,10 @@ func main() {
 	refAlign := flag.String("refalign", "attribute", "attribute: odniesienie zapisuje wyrównanie kolumn jak specyfikacja; style: odniesienie przy ustawieniach domyślnych, a gomdgo z opcjami zgodności")
 	outDir := flag.String("out", "", "katalog na raport różnic (poza repozytorium, np. ../../out/compare)")
 	flag.Parse()
+	if *refAlign != "attribute" && *refAlign != "style" {
+		fmt.Fprintf(os.Stderr, "compare: -refalign must be attribute or style, not %q\n", *refAlign)
+		os.Exit(2)
+	}
 
 	// Tryb zwykły: oba parsery przepuszczają surowy HTML i nie sprawdzają adresów, bo tego oczekują przykłady
 	// specyfikacji. Tryb -safe: oba pomijają surowy HTML i filtrują adresy, każdy po swojemu; goldmark
@@ -101,6 +106,9 @@ func main() {
 		examples, err := spectest.Load(path)
 		if err != nil {
 			fatal(err)
+		}
+		if slices.Contains(groups, filepath.Base(path)) {
+			continue // ten sam plik podany dwa razy liczymy raz
 		}
 		groups = append(groups, filepath.Base(path))
 		// Ze specyfikacji GFM bierzemy tylko rozdziały rozszerzeń (tak jak TestSpecGFM): jej część wspólna

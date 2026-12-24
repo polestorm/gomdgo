@@ -68,6 +68,15 @@ func TestRunFiles(t *testing.T) {
 	if string(got) != "<p><em>a</em></p>\n" || stdout.Len() != 0 {
 		t.Errorf("file %q, stdout %q", got, stdout.String())
 	}
+	// "-o -" to standardowe wyjście, jak "-" na wejściu, a nie plik o nazwie "-"
+	stdout.Reset()
+	t.Chdir(dir)
+	if code := Run([]string{"-o", "-", in}, nil, &stdout, &stderr, Options{}); code != 0 || stdout.String() != "<p><em>a</em></p>\n" {
+		t.Errorf("-o -: exit code %d, stdout %q", code, stdout.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "-")); err == nil {
+		t.Error("-o - created a file named -")
+	}
 }
 
 func TestRunErrors(t *testing.T) {

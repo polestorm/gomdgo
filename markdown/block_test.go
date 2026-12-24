@@ -137,6 +137,8 @@ func TestReferenceDefinitions(t *testing.T) {
 		{"[foo]: first\n[foo]: second\n", []ref{{"foo", "first", ""}}, ""},
 		{"[ΑΓΩ]: /φου\n[Zażółć  GĘŚLĄ\n jaźń]: /pl\n", []ref{{"αγω", "/φου", ""}, {"zażółć gęślą jaźń", "/pl", ""}}, ""},
 		{"[ẞ]: /url\n", []ref{{"ss", "/url", ""}}, ""},
+		// zwijamy tylko spacje, tabulatory i końce wierszy, nie twardą spację (przegląd 2026-12-24)
+		{"[a\u00a0 b]: /url\n", []ref{{"a\u00a0 b", "/url", ""}}, ""},
 		{"Foo\n[bar]: /baz\n", nil, "<p>Foo\n[bar]: /baz</p>\n"},
 		{"[foo]: /url\nbar\n===\n", []ref{{"foo", "/url", ""}}, "<h1>bar</h1>\n"},
 		{"[foo]: /url\n===\n", []ref{{"foo", "/url", ""}}, "<p>===</p>\n"},

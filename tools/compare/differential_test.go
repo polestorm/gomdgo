@@ -103,12 +103,21 @@ func FuzzDifferential(f *testing.F) {
 // emptyCodeClass to klasa języka pustego bloku kodu: goldmark ją pomija, gdy blok nie ma treści (różnica 16).
 var emptyCodeClass = regexp.MustCompile(`<code class="language-[^"]*"></code>`)
 
-// tableNonInterrupt znajduje wiersz z samych "=" albo z samym znacznikiem listy (różnica 41).
-var tableNonInterrupt = regexp.MustCompile(`(?m)^[ \t>]*(?:=+|[-*+]|[0-9]{1,9}[.)])[ \t]*$`)
+// tableNonInterrupt znajduje wiersz z samych "=", z "--" albo z samym znacznikiem listy (różnica 41).
+var tableNonInterrupt = regexp.MustCompile(`(?m)^[ \t>]*(?:=+|--|[-*+]|[0-9]{1,9}[.)])[ \t]*$`)
 
-// escapeAfterBackslashBreak znajduje "\" przed twardym złamaniem ze spacji i "\" na początku następnego wiersza
-// (różnica 42).
-var escapeAfterBackslashBreak = regexp.MustCompile(`\\[ \t]{2,}\r?\n[ \t>]*\\`)
+// escapeAfterBackslashBreak znajduje "\" przed twardym złamaniem ze spacji i dalej kolejny "\" (różnica 42).
+var escapeAfterBackslashBreak = regexp.MustCompile(`\\[ \t]{2,}\r?\n[\s\S]*\\`)
+
+// emphasisInAutolink znajduje rozszerzony autolink, po którego domenie stoi "_" albo "*" (różnica 48).
+var emphasisInAutolink = regexp.MustCompile(`(?:www\.|://)[^\s<]*[_*]`)
+
+// pipeEscapeAtEnd znajduje "\|" na końcu wiersza, także przed końcowymi odstępami (różnica 27).
+var pipeEscapeAtEnd = regexp.MustCompile(`\\\|[ \t]*(?:\r?\n|$)`)
+
+// fragmentDigits znajduje rozszerzony autolink, w którego części po "#" stoi kropka, małe litery i znak inny niż
+// mała litera, np. cyfra, kropka albo wielka litera (różnica 30).
+var fragmentDigits = regexp.MustCompile(`(?:www\.|://)[^\s<]*#[^\s<]*\.[a-z]+[^a-z\s<]`)
 
 // longScheme znajduje "<" i schemat dłuższy niż 32 znaki (różnica 44).
 var longScheme = regexp.MustCompile(`<[A-Za-z][-A-Za-z0-9+.]{32,}:`)
@@ -151,6 +160,10 @@ func knownDifference(src []byte) bool {
 		return true // "[a][\n]": drugi nawias to tekst, nie etykieta ani "[]" (różnica 46)
 	case taskBreak.Match(src):
 		return true // znacznik zadania i twarde złamanie: u nas <br>, w goldmark spacja (różnica 47)
+	case emphasisInAutolink.Match(src):
+		return true // "_" albo "*" w ścieżce autolinku: u nas wyróżnienie ucina adres (różnica 48, pytanie 11)
+	case fragmentDigits.Match(src):
+		return true // po "#" w autolinku ".litery" i cyfra albo kropka: goldmark tam kończy adres (różnica 30)
 	case longScheme.Match(src):
 		return true // schemat dłuższy niż 32 znaki nie tworzy autolinku (różnica 44)
 	case quoteDelimiter.Match(src):
@@ -187,8 +200,10 @@ func knownDifference(src []byte) bool {
 		return true // NEL, LS, PS: dla goldmark białe znaki, dla CommonMark 0.31.2 nie (różnica 17)
 	case bytes.Contains(src, []byte("\\~")):
 		return true // tylda po znaku ucieczki obok ogranicznika przekreślenia (różnica 31)
-	case bytes.Contains(src, []byte("\\|\n")) || bytes.HasSuffix(src, []byte("\\|")):
+	case pipeEscapeAtEnd.Match(src):
 		return true // "\|" na końcu wiersza tabeli to kreska w komórce, nie kreska końcowa (różnica 27)
+	case bytes.Contains(src, []byte("\\\\|")):
+		return true // "\\|": u nas ukośnik w komórce i kreska rozdzielająca, w goldmark kreska w komórce (różnica 27)
 	case tableCellMismatch(src):
 		return true // nagłówek i wiersz rozdzielający o różnej liczbie komórek (różnica 27)
 	case bytes.Contains(src, []byte("<?>")):
@@ -568,7 +583,8 @@ func emailAfterOther(prefix []byte) bool {
 	if i < len(prefix) && !isAlnum(prefix[i]) {
 		return true // część lokalna zaczyna się od ".", "-", "_" albo "+"
 	}
-	return i > 0 && bytes.IndexByte([]byte(" \t\n("), prefix[i-1]) < 0
+	// po tabulatorze gomdgo rozpoznaje adres, a goldmark nie (różnica 35, jak przy innych autolinkach)
+	return i > 0 && bytes.IndexByte([]byte(" \n("), prefix[i-1]) < 0
 }
 
 func isAlnum(c byte) bool {

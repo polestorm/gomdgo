@@ -64,6 +64,16 @@ type footnoteState struct {
 	number  map[*node]int // numer przypisu, od 1
 	refs    map[*node]int // liczba odwołań do przypisu zapisanych do tej pory
 	current *node         // przypis, którego treść jest właśnie zapisywana
+	// backrefs to miejsca odnośników powrotnych w wyniku. Wypełniamy je dopiero po zapisaniu wszystkich
+	// przypisów, bo odwołanie do przypisu może stać w treści przypisu zapisywanego później.
+	backrefs []backrefSlot
+}
+
+// backrefSlot to miejsce w wyniku na odnośniki powrotne przypisu def.
+type backrefSlot struct {
+	pos         int
+	def         *node
+	inParagraph bool
 }
 
 // footnoteRef zapisuje odwołanie do przypisu i nadaje mu numer przy pierwszym odwołaniu.
@@ -87,19 +97,36 @@ func (r *renderer) footnoteRef(def *node) {
 	r.out.WriteString(`">` + id + `</a></sup>`)
 }
 
-// backrefs zapisuje odnośniki powrotne z przypisu do wszystkich odwołań do niego.
+// backrefs zapamiętuje miejsce na odnośniki powrotne z przypisu do wszystkich odwołań do niego; zapisuje je
+// fillBackrefs, gdy liczba odwołań jest już ostateczna.
 func (r *renderer) backrefs(def *node, inParagraph bool) {
-	id := strconv.Itoa(r.fn.number[def])
-	for k := 1; k <= r.fn.refs[def]; k++ {
-		if inParagraph || k > 1 {
-			r.out.WriteByte(' ')
-		}
-		r.out.WriteString(`<a href="#fnref:` + id)
-		if k > 1 {
-			r.out.WriteString(":" + strconv.Itoa(k))
-		}
-		r.out.WriteString(`" class="footnote-backref">↩</a>`)
+	r.fn.backrefs = append(r.fn.backrefs, backrefSlot{r.out.Len(), def, inParagraph})
+}
+
+// fillBackrefs wstawia odnośniki powrotne w miejsca zapamiętane przez backrefs.
+func (r *renderer) fillBackrefs() {
+	if len(r.fn.backrefs) == 0 {
+		return
 	}
+	src := bytes.Clone(r.out.Bytes())
+	r.out.Reset()
+	prev := 0
+	for _, s := range r.fn.backrefs {
+		r.out.Write(src[prev:s.pos])
+		prev = s.pos
+		id := strconv.Itoa(r.fn.number[s.def])
+		for k := 1; k <= r.fn.refs[s.def]; k++ {
+			if s.inParagraph || k > 1 {
+				r.out.WriteByte(' ')
+			}
+			r.out.WriteString(`<a href="#fnref:` + id)
+			if k > 1 {
+				r.out.WriteString(":" + strconv.Itoa(k))
+			}
+			r.out.WriteString(`" class="footnote-backref">↩</a>`)
+		}
+	}
+	r.out.Write(src[prev:])
 }
 
 // footnotes zapisuje na końcu dokumentu treść przypisów, do których były odwołania, w kolejności pierwszego
@@ -115,4 +142,5 @@ func (r *renderer) footnotes() {
 		r.render(r.fn.current)
 	}
 	r.out.WriteString("</ol>\n</section>\n")
+	r.fillBackrefs()
 }

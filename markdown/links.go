@@ -46,7 +46,11 @@ func scanLinkLabel(s []byte, i int) int {
 // normalizeLabel sprowadza etykietę do postaci, w której porównuje się etykiety: bez białych znaków
 // na brzegach, z seriami białych znaków zwiniętymi do spacji i po zwinięciu wielkości liter.
 func normalizeLabel(label []byte) string {
-	s := strings.Join(strings.Fields(string(label)), " ")
+	// Zwijamy tylko spacje, tabulatory i końce wierszy (CommonMark, „Links”), nie inne białe znaki Unicode:
+	// etykieta z twardą spacją (U+00A0) nie pasuje do etykiety ze zwykłą.
+	s := strings.Join(strings.FieldsFunc(string(label), func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\n' || r == '\r'
+	}), " ")
 	s = strings.ToLower(strings.ToUpper(s))
 	// Pełne zwijanie wielkości liter Unicode zamienia ß i ẞ na „ss”; ToLower tego nie robi.
 	return strings.ReplaceAll(s, "ß", "ss")

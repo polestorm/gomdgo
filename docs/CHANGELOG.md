@@ -5,6 +5,29 @@ Versions follow semantic versioning. In 0.x the API may grow; an incompatible ch
 signing tags (2026-11-26) and are not signed again, because released tags are never moved
 (`docs/adr/0017-version-0.1.1-and-immutable-tags.md`).
 
+## Unreleased
+
+Fixes from a code review of 2026-12-24. The library code changed, so the next release waits for 24 core-hours
+of fuzzing on it (criterion K5).
+
+### Fixed
+
+- Footnotes: a reference from the text of a footnote written later (for example `[^y]: see [^x]` after the
+  footnote `x`) now gets its back-link too; before, the footnote listed only the references counted up to the
+  moment it was written, and the anchor `fnref:1:2` had no link back to it.
+- With the default `RawHTMLEscape`, an HTML block shown as text in a tight list item is followed by a line
+  break when another block follows it in the item: `- <!-- c -->\n  d` gave `&lt;!-- c --&gt;d`.
+- Link labels collapse only spaces, tabs and line endings, as CommonMark says, not other Unicode white space:
+  a label with a no-break space no longer matches the same label with a plain space.
+- A tab, line feed or carriage return inside a link scheme is skipped when the scheme is checked, as browsers
+  skip it: `<java\tscript:…>` is refused like `javascript:`. Before, it was kept as a relative address and was
+  safe only because the tab is written as `%09`.
+
+### Changed
+
+- `Node.Text` documents that a footnote and a footnote reference give the label as it is matched (case folded,
+  `[^Note]` gives `note`); the behaviour is unchanged.
+
 ## v0.2.1 (2026-12-21)
 
 Three fixes found by a new differential fuzzer that compares the output of gomdgo with goldmark

@@ -33,7 +33,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, opts Options)
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		output     = fs.String("o", "", "write the result to this `file` instead of standard output")
+		output     = fs.String("o", "", "write the result to this `file` instead of standard output (- is standard output)")
 		rawHTML    = fs.String("raw-html", "escape", "raw HTML `policy`: escape, omit or pass")
 		schemes    = fs.String("schemes", "", "comma-separated `list` of allowed link schemes (default http,https,mailto,tel)")
 		anyScheme  = fs.Bool("any-scheme", false, "allow every link scheme")
@@ -127,7 +127,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, opts Options)
 		out = append(out, "</body>\n</html>\n"...)
 	}
 
-	if *output == "" {
+	if *output == "" || *output == "-" {
 		_, err = stdout.Write(out)
 	} else {
 		err = os.WriteFile(*output, out, 0o644)

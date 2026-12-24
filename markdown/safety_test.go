@@ -204,6 +204,11 @@ func TestRawHTMLPolicy(t *testing.T) {
 	if got := string(Render([]byte("- <div>\n- c"))); got != "<ul>\n<li>&lt;div&gt;</li>\n<li>c</li>\n</ul>\n" {
 		t.Errorf("escaped HTML block in a tight list: %q", got)
 	}
+	// po bloku HTML jako tekście akapit w tej samej pozycji zaczyna się od nowego wiersza (przegląd 2026-12-24)
+	if got := string(Render([]byte("- <!-- c -->\n  d\n- <!-- e -->\n  # h"))); got !=
+		"<ul>\n<li>&lt;!-- c --&gt;\nd</li>\n<li>&lt;!-- e --&gt;\n<h1>h</h1>\n</li>\n</ul>\n" {
+		t.Errorf("escaped HTML block before another block in a tight list: %q", got)
+	}
 }
 
 // REQ: SAFE-003 SAFE-004
@@ -228,6 +233,9 @@ func TestSchemes(t *testing.T) {
 		{"[a](javascript&colon;alert(1))", dropped},
 		{"[a](&#106;avascript:alert(1))", dropped},
 		{"[a](javascript\\:alert(1))", dropped},
+		// tabulator i koniec wiersza w schemacie przeglądarka usuwa (WHATWG URL), więc to nadal javascript:
+		{"[a](<java\tscript:alert(1)>)", dropped},
+		{"[a](<ht\ttps://example.com>)", link("ht%09tps://example.com")},
 		{"[a](ftp://example.com)", dropped},
 		{"[a](tel:+48123456789)", link("tel:+48123456789")},
 		{"[a](TEL:+48-123-456-789)", link("TEL:+48-123-456-789")},

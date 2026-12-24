@@ -63,7 +63,8 @@ func (n Node) Kind() Kind { return Kind(n.n.kind) }
 func (n Node) Position() (line, column int) { return n.doc.position(n.n.pos) }
 
 // Text returns the text of the node: for text, code, a code block, raw HTML, a [[target]] reference and
-// a formula its content, for a footnote and a footnote reference the label, and for other nodes the text of all
+// a formula its content, for a footnote and a footnote reference the label as it is matched (with case folded
+// and inner whitespace collapsed, so [^Note] gives "note"), and for other nodes the text of all
 // descendants without markup (for example the text of a heading or the description of an image).
 func (n Node) Text() string {
 	switch n.n.kind {

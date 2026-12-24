@@ -176,6 +176,11 @@ func (r *renderer) enter(n *node) bool {
 					r.cr()
 				}
 				escapeHTML(out, text)
+				if n.next != nil {
+					// akapit w liście zwartej nie zaczyna się od nowego wiersza, więc kończymy go tutaj
+					// ("- <!-- c -->\n  d"); cr() kolejnych bloków niczego nie podwoi
+					out.WriteByte('\n')
+				}
 			} else {
 				r.cr()
 				out.WriteString("<p>")
@@ -309,6 +314,10 @@ func (r *renderer) headingID(n *node) string {
 // allowed mówi, czy adres odnośnika albo obrazu może trafić do wyniku. Adres bez schematu jest dozwolony
 // zawsze; schemat to litera, a po niej litery, cyfry i znaki + . - aż do pierwszego dwukropka. Każdy inny
 // znak przed dwukropkiem (także taki, który zostanie zakodowany procentowo) oznacza adres względny.
+//
+// Tabulatory i końce wierszy pomijamy tak jak przeglądarka (WHATWG URL usuwa je przed rozpoznaniem schematu),
+// więc "java\tscript:" to schemat javascript i nie przechodzi. Nie polegamy tu na tym, że encodeURL zapisze
+// tabulator jako %09: ta obrona zostaje, ale nie jest jedyna.
 func (c *Converter) allowed(url string) bool {
 	if c.cfg.AnyScheme {
 		return true
@@ -316,7 +325,14 @@ func (c *Converter) allowed(url string) bool {
 	for i := 0; i < len(url); i++ {
 		switch b := url[i]; {
 		case b == ':':
-			return i == 0 || c.schemes[strings.ToLower(url[:i])]
+			scheme := strings.Map(func(r rune) rune {
+				if r == '\t' || r == '\n' || r == '\r' {
+					return -1
+				}
+				return r
+			}, url[:i])
+			return scheme == "" || c.schemes[strings.ToLower(scheme)]
+		case b == '\t' || b == '\n' || b == '\r':
 		case isLetter(b):
 		case i > 0 && (isDigit(b) || b == '+' || b == '.' || b == '-'):
 		default:

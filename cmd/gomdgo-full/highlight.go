@@ -24,14 +24,23 @@ func init() {
 	}
 }
 
+// themeCSS zwraca arkusz motywu; nazwy są stałe w tym pliku, więc nieznana nazwa to błąd programu.
 func themeCSS(name string) string {
-	css, _ := highlight.ThemeCSS(name)
+	css, ok := highlight.ThemeCSS(name)
+	if !ok {
+		panic("gohighlightgo: unknown theme " + name)
+	}
 	return css
 }
 
 // highlighted zapisuje blok jak gomdgo (<pre><code class="language-…">), z klasą hl, do której odnosi się motyw.
 func highlighted(b gomdgo.CodeBlock) ([]byte, error) {
-	code, _ := highlight.HTML(b.Lang, b.Code)
+	code, ok := highlight.HTML(b.Lang, b.Code)
+	if !ok {
+		// funkcja jest zapisana tylko dla języków z highlight.Languages(), ale gdyby biblioteka przestała
+		// znać język, blok zostaje bez kolorów zamiast stracić treść
+		code = []byte(html.EscapeString(string(b.Code)))
+	}
 	out := []byte(`<pre class="hl"><code class="language-` + html.EscapeString(b.Lang) + `">`)
 	out = append(out, code...)
 	return append(out, "</code></pre>\n"...), nil
