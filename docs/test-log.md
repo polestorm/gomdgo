@@ -29,6 +29,23 @@ both parts. v0.2.0 was tagged on 2026-12-17.
 | Date | Commit | Corpus | Result | Raw result |
 |---|---|---|---|---|
 
+## v0.2.2 (2026-12-25; library code as in `7762d50`)
+
+### Fuzzing
+
+| Fuzzer | Where | From – to | Wall-clock | Processes | Core-hours | Executions | New inputs | Failures |
+|---|---|---|---|---|---|---|---|---|
+| `markdown.FuzzRender` | P16 (linux/amd64, i9-13980HX, go1.26.6), `7762d50`, fresh corpus | 2026-12-25 00:06 – 06:06 | 6 h | 8 | 24.0 (6 h × 8 × 8/16) | 1 916 721 251 | 3 427 | none |
+| `markdown.FuzzLookaheadMemo` | P16 (linux/amd64, i9-13980HX, go1.26.6), `7762d50`, fresh corpus | 2026-12-25 00:06 – 06:06 | 6 h | 8 | 24.0 (6 h × 8 × 8/16) | 3 712 811 156 | 312 | none |
+
+The two fuzzers ran at the same time, 16 processes in all; P16 counts only its 8 fast cores, so each fuzzer
+gets 6 h × 8 × 8/16 = 24 core-hours. The two runs meet criterion K5 on the library code of `7762d50`
+(`docs/adr/0012-fuzzing-on-release-candidate.md`). Three earlier campaigns on the way there (`4ad75cc`,
+`efd549d`, `b69f037`) were withdrawn after less than an hour each because the library code changed again; they
+are not counted. Short local runs of `tools/compare.FuzzDifferential` (up to 2 minutes each, `-parallel 2`) on
+2026-12-24 and 2026-12-25 found no bug in `gomdgo`; the differences are rows 22, 33, 47, 49 and 50 of
+[differences.md](differences.md). v0.2.2 was tagged on 2026-12-25.
+
 ## v0.2.1 (2026-12-21; library code as in `f36424e`)
 
 ### Fuzzing

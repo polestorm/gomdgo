@@ -5,10 +5,10 @@ Versions follow semantic versioning. In 0.x the API may grow; an incompatible ch
 signing tags (2026-11-26) and are not signed again, because released tags are never moved
 (`docs/adr/0017-version-0.1.1-and-immutable-tags.md`).
 
-## Unreleased
+## v0.2.2 (2026-12-25)
 
-Fixes from a code review of 2026-12-24 and a fix to extended autolinks. The library code changed, so the next release waits for 24 core-hours
-of fuzzing on it (criterion K5).
+Fixes from a code review of 2026-12-24 and a fix to extended autolinks. The library code of `7762d50` ran
+24 core-hours for each of the two fuzzers without a failure (criterion K5, [test log](test-log.md)).
 
 ### Fixed
 
@@ -28,6 +28,8 @@ of fuzzing on it (criterion K5).
   is one link instead of a link to `…/pkg/` and a bold `init` (`docs/adr/0022-autolinks-before-emphasis.md`).
   Trailing `_` and `*` are still not part of the address, so `_www.example.com_` stays an emphasised link. Email
   addresses are recognised after emphasis as before.
+- `gomdgo -o -` writes to standard output instead of a file named `-`; `gomdgo-full` writes a code block as
+  plain escaped code when highlighting gives no result.
 
 ### Changed
 
