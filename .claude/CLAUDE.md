@@ -63,8 +63,9 @@ kolumnę „Stan” w `docs/roadmap.md`.
   innych programów; kod poleceń jest w `internal/cli`; `cmd/gomdgo-full` to osobny moduł, który dokłada
   diagramy `gomermaidgo`, kolorowanie `gohighlightgo` i wzory `gomathgo`, każde wyłączane znacznikiem `nomermaid`,
   `nohighlight`, `nomath` (ADR 0015 i 0020; testy puszczaj w jego katalogu, także ze znacznikami); łączenie z `gomermaidgo` i `gopdfgo` należy do czwartego projektu, `../gopressgo`
-  (założony 2026-11-23). Jest pierwszym odbiorcą `gomdgo`: od niego przyjdą pliki wzorcowe do K8, a uwagi
-  przekazane z tej strony leżą w `../gopressgo/docs/notes-from-gomdgo.md`;
+  (założony 2026-11-23). Od 2026-12-25 `gopressgo` nie jest używany ani rozwijany (decyzja właściciela), więc
+  K8 nie ma dziś odbiorcy i zostaje otwarte, dopóki właściciel go nie wskaże; dawne uwagi dla `gopressgo` leżą
+  w `../gopressgo/docs/notes-from-gomdgo.md`;
 - miara postępu: `go test -v -run TestSpec ./markdown`; listy zaliczonych przykładów `testdata/spec/passing-*.txt` przepisuje
   `go test -update ./markdown` (opis w `docs/testing.md`); porównanie z odniesieniem: `tools/compare`;
 - pytań otwartych nie ma (`docs/adr/open-questions.md`; wybory robocze potwierdzone 2026-11-22); licencja to Apache 2.0 (ADR 0013), a porównanie z `goldmark` w `README.md` trzeba
